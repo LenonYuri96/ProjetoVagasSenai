@@ -50,6 +50,7 @@ class MediaViewer {
   init() {
     this.setupClock();
     this.setupWeather();
+    this.setupTicker();
     this.setupGlobalInteractions();
     this.setupTvFullscreenMode();
     this.startPollingCycles();
@@ -73,10 +74,16 @@ class MediaViewer {
   }
 
   setupWeather() {
+    let hasLoadedWeather = false;
+
     const updateWeather = async () => {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 6000);
+
       try {
         const res = await fetch(
           "https://api.open-meteo.com/v1/forecast?latitude=-19.75&longitude=-47.94&current_weather=true",
+          { signal: controller.signal },
         );
         if (res.ok) {
           const data = await res.json();
@@ -116,21 +123,136 @@ class MediaViewer {
           };
           const weatherElement = document.getElementById("weather-display");
           if (weatherElement) {
+            hasLoadedWeather = true;
             weatherElement.innerHTML = `
-                                        <span class="weather-city">UBERABA</span>
-                                        <span class="weather-temp">${temp}°C</span>
-                                        <span class="weather-emoji">${weatherInfo.emoji}</span>
-                                        <span class="weather-desc">${weatherInfo.desc}</span>
-                                    `;
+              <span class="weather-city">UBERABA</span>
+              <span class="weather-temp">${temp}°C</span>
+              <span class="weather-emoji">${weatherInfo.emoji}</span>
+              <span class="weather-desc">${weatherInfo.desc}</span>
+            `;
           }
         }
       } catch (error) {
         console.warn("Falha ao buscar dados climáticos:", error.message);
+        if (!hasLoadedWeather) {
+          const weatherElement = document.getElementById("weather-display");
+          if (weatherElement) {
+            weatherElement.innerHTML = `
+              <span class="weather-city">UBERABA</span>
+              <span class="weather-temp">--°C</span>
+              <span class="weather-emoji">🌡️</span>
+              <span class="weather-desc">Indisponível</span>
+            `;
+          }
+        }
+      } finally {
+        clearTimeout(timeoutId);
       }
     };
     updateWeather();
     setInterval(updateWeather, 15 * 60 * 1000);
   }
+
+  setupTicker() {
+    const tickerWrap = document.querySelector(".ticker-wrap");
+    const tickerTrack = document.querySelector(".ticker");
+    if (!tickerWrap || !tickerTrack) return;
+
+    const baseItems = Array.from(tickerTrack.querySelectorAll(".ticker-item"));
+    if (baseItems.length === 0) return;
+
+    tickerTrack.classList.add("ticker--js");
+
+    let wrapWidth = tickerWrap.clientWidth || window.innerWidth;
+    let totalWidth = baseItems.reduce((sum, el) => sum + el.offsetWidth, 0);
+
+    while (totalWidth < wrapWidth * 2 && baseItems.length > 0) {
+      baseItems.forEach((orig) => {
+        const clone = orig.cloneNode(true);
+        clone.setAttribute("aria-hidden", "true");
+        tickerTrack.appendChild(clone);
+      });
+      totalWidth = Array.from(tickerTrack.querySelectorAll(".ticker-item")).reduce(
+        (sum, el) => sum + el.offsetWidth,
+        0,
+      );
+      if (totalWidth === 0) break;
+    }
+
+    const items = Array.from(tickerTrack.querySelectorAll(".ticker-item")).map(
+      (el) => ({
+        el,
+        width: Math.ceil(el.offsetWidth) || 300,
+        x: 0,
+      }),
+    );
+
+    const layoutItems = (resetPositions = false) => {
+      wrapWidth = tickerWrap.clientWidth || window.innerWidth;
+
+      if (!resetPositions) {
+        items.sort((a, b) => a.x - b.x);
+      }
+
+      let cursorX = resetPositions
+        ? Math.max(0, wrapWidth - 180)
+        : items[0].x;
+
+      for (let i = 0; i < items.length; i++) {
+        items[i].width = Math.ceil(items[i].el.offsetWidth) || 300;
+        items[i].x = cursorX;
+        cursorX += items[i].width;
+      }
+    };
+
+    layoutItems(true);
+
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => layoutItems(false));
+    }
+    window.addEventListener("resize", () => layoutItems(false));
+
+    const SPEED_PX_PER_SEC = 125;
+    let lastTime = performance.now();
+
+    document.addEventListener("visibilitychange", () => {
+      lastTime = performance.now();
+    });
+
+    const animate = (now) => {
+      const dt = Math.min((now - lastTime) / 1000, 0.05);
+      lastTime = now;
+
+      const move = SPEED_PX_PER_SEC * dt;
+      let maxRight = -Infinity;
+
+      for (let i = 0; i < items.length; i++) {
+        items[i].x -= move;
+        const right = items[i].x + items[i].width;
+        if (right > maxRight) maxRight = right;
+      }
+
+      for (let i = 0; i < items.length; i++) {
+        if (items[i].x + items[i].width < -20) {
+          items[i].x = Math.max(maxRight, wrapWidth);
+          maxRight = items[i].x + items[i].width;
+        }
+
+        const item = items[i];
+        if (item.x > wrapWidth + 50 || item.x + item.width < -50) {
+          item.el.style.visibility = "hidden";
+        } else {
+          item.el.style.visibility = "visible";
+          item.el.style.transform = `translate3d(${item.x.toFixed(1)}px, 0, 0)`;
+        }
+      }
+
+      requestAnimationFrame(animate);
+    };
+
+    requestAnimationFrame(animate);
+  }
+
 
   startPollingCycles() {
     this.syncLocalContent();

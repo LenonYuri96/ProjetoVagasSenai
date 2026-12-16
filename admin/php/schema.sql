@@ -1,4 +1,7 @@
 CREATE DATABASE IF NOT EXISTS u196097154_cfpfr;
+
+USE u196097154_cfpfr;
+
 CREATE TABLE usuarios (
     id INT AUTO_INCREMENT PRIMARY KEY,
     usuario VARCHAR(50) UNIQUE NOT NULL,
@@ -9,7 +12,7 @@ CREATE TABLE usuarios (
 CREATE TABLE midias (
     id INT AUTO_INCREMENT PRIMARY KEY,
     arquivo VARCHAR(255) NOT NULL,
-    tipo ENUM('image','video') NOT NULL,
+    tipo ENUM('image', 'video') NOT NULL,
     display_time INT DEFAULT 5,
     uploaded_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
