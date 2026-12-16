@@ -1,241 +1,141 @@
-# TOTEM SENAI 4.0
+# 🏭 Iniciativa 4.0 – Quiosque SENAI
 
-Sistema completo de **Comunicação Visual, Gestão de Mídias e Painel Industrial (TV / Totem)** desenvolvido para o ecossistema **SENAI** (com configurações regionais para **Uberaba / FIEMG Regional Vale do Rio Grande**).
+> **Plataforma Educacional & IIoT de Comunicação Digital e Gestão à Vista**  
+> **Unidade:** SENAI Uberaba – Centro de Formação Profissional Fidélis Reis  
+---
 
-A solução reúne em uma única plataforma web o gerenciamento de campanhas (fotos e vídeos), avisos programados com prazo de validade, mapa dinâmico de salas e instrutores, mural comemorativo de aniversariantes, letreiro digital (*ticker*), previsão do tempo, agregador de notícias da indústria e geração de pílulas técnicas com Inteligência Artificial (**Google Gemini**), além de contar com um **modo dedicado e otimizado para Raspberry Pi / hardware embarcado**.
+## 📌 Para que serve?
+
+Em instituições de ensino técnico e ambientes industriais, informações essenciais como localização de salas, alterações de instrutores, cronogramas de eventos, orientações de segurança e oportunidades de emprego costumam ficar dispersas em murais físicos estáticos e atendimentos presenciais. Isso gera ruídos de comunicação, atrasos em trocas de turno e sobrecarga no atendimento de secretaria.
+
+O **Quiosque SENAI** resolve esse problema aplicando os conceitos de **Gestão à Vista** e **Indústria 4.0**: ele transforma televisores e totens digitais instalados nos saguões e corredores em uma central inteligente, autônoma e atualizada em tempo real.
+
+Na prática, o sistema serve para:
+- **Orientar alunos e visitantes** sobre salas de aula, laboratórios, oficinas e instrutores do turno atual.
+- **Comunicar avisos imediatos e programados** (com prazo automático de exibição e modo de alerta crítico).
+- **Reforçar a cultura de segurança do trabalho (CIPA)** com contador de dias sem acidentes, EPIs obrigatórios e normas em destaque.
+- **Conectar os estudantes à indústria e ao mercado**, exibindo notícias do setor, vagas/oportunidades, cursos abertos e pílulas técnicas geradas por Inteligência Artificial.
+- **Humanizar e engajar a comunidade escolar**, celebrando aniversariantes do mês/dia e realizando contagens regressivas para eventos acadêmicos e intervalos.
 
 ---
 
-## 📋 Índice
+## 🎯 Objetivos
 
-- [Funcionalidades Principais](#-funcionalidades-principais)
-- [Arquitetura e Estrutura de Arquivos](#-arquitetura-e-estrutura-de-arquivos)
-- [Modos de Exibição e Roteamento Inteligente](#-modos-de-exibição-e-roteamento-inteligente)
-- [Painel Administrativo por Setores](#️-painel-administrativo-por-setores)
-- [Parâmetros de URL (Modo Quiosque e Debug)](#-parâmetros-de-url-modo-quiosque-e-debug)
-- [Requisitos e Instalação](#️-requisitos-e-instalação)
-- [Configurações Importantes](#-configurações-importantes)
-- [Endpoints da API](#-endpoints-da-api)
-- [Créditos](#-créditos)
+1. **Centralizar a comunicação institucional:** unificar avisos acadêmicos, eventos e comunicados urgentes com alcance imediato.
+2. **Otimizar a circulação escolar:** tornar transparente o mapa de salas, oficinas e docentes, reduzindo filas e atrasos nas trocas de turno.
+3. **Ampliar a captação e retenção discente:** divulgar continuamente cursos técnicos, de qualificação e de aprendizagem industrial.
+4. **Automatizar a curadoria de conteúdo técnico:** reunir notícias do ecossistema industrial e gerar dicas e quizzes técnicos com Inteligência Artificial.
+5. **Fomentar a empregabilidade regional:** aproximar aprendizes, técnicos e egressos das oportunidades e demandas das empresas da região.
 
 ---
 
-## 🚀 Funcionalidades Principais
+## ✨ Funcionalidades do Sistema
 
-### 📺 Painel de Exibição (`user/`)
+### 🖥️ Painel de Exibição (TV / Totem / Modo Quiosque)
+- **Detecção automática de dispositivo:** identifica automaticamente se o acesso é feito por um computador/Smart TV ou por um terminal **Raspberry Pi**, carregando a interface ideal para cada hardware.
+- **Carrossel inteligente e dinâmico:** intercala campanhas institucionais (imagens e vídeos), avisos programados, mapa de salas, aniversariantes, CIPA, eventos, notícias e desafios técnicos.
+- **Letreiro informativo contínuo (Ticker):** barra inferior com comunicados ativos, previsão de chuva nos horários de saída, eventos próximos e mensagens institucionais.
+- **Telemetria local em tempo real:** relógio sincronizado com o servidor e previsão do tempo da unidade (Uberaba-MG).
+- **Modo Intervalo / Troca de Turno:** exibe cronômetro regressivo ao vivo durante os horários programados.
+- **Modo Unidade Fechada:** tela discreta de repouso (*anti burn-in*) durante madrugadas, sábados e domingos configuráveis.
 
-- **Carrossel Inteligente Intercalado:** Combina automaticamente slides especiais (avisos, mapa de salas, aniversariantes), mídias locais (2 por ciclo) e *Drops* de notícias/IA.
-- **Relógio Sincronizado com o Servidor:** Sincroniza hora e data no fuso `America/Sao_Paulo` via `tv_data.php`, garantindo funcionamento correto mesmo em dispositivos sem bateria RTC (como Raspberry Pi).
-- **Previsão do Tempo:** Exibição automática do clima de Uberaba via API **Open-Meteo** (atualização a cada 15 minutos).
-- **Letreiro Digital (*Ticker*):** Exibe avisos marcados para o rodapé, felicitações de aniversariantes do dia e mensagens institucionais do SENAI/FIEMG.
-- **Drops da Indústria & IA:**
-  - Agregação paralela de feeds RSS (`G1 Triângulo`, `Google News` para SENAI Uberaba, FIEMG Regional, SENAI MG, SENAI Nacional, Instagram e LinkedIn) com filtragem semântica e bloqueio de conteúdo político/irrelevante.
-  - Geração automática de cards técnicos (*Desafio Técnico*, *Indústria 4.0*, *Profissões* e *Dicas de Oficina*) via **Google Gemini API** (`admin/php/gemini.php`) com histórico anti-repetição e fallback offline.
-- **Design Responsivo:** Adaptado para TVs 720p, Full HD, 4K e Totens em modo retrato (*portrait*).
+### 🛠️ Painel Administrativo por Setores
+Organizado em **5 setores** para facilitar o uso pelas diferentes equipes da unidade:
 
-### 🍓 Versão Dedicada para Raspberry Pi (`indexpi.html` / `indexpi.js` / `drops_pi.js`)
-
-Projetada especialmente para dispositivos com pouca memória e CPU limitada (como **Raspberry Pi Zero W v1.1 - 512MB RAM / Single Core ARMv6**):
-
-- **DOM Enxuto:** Renderiza apenas **1 slide por vez** no DOM, removendo e limpando elementos `<video>` anteriores para evitar vazamento de memória.
-- **Otimização de Imagens (`img_pi.php`):** Redimensiona automaticamente fotos, mapas de salas e avatares de aniversariantes para no máximo `1280x720` com cache em disco (`uploads/cache_pi/`), mantendo os originais intactos para TVs Full HD/4K.
-- **Modo Lite (`pi-lite-mode`):** Desativa *backdrop-filter*, *blur*, animações contínuas pesadas e camada de confetes, utilizando `transform: scaleX()` na barra de progresso.
-- **Watchdog e Resiliência:** Pula automaticamente vídeos travados após 15 segundos, mantém cache offline em `localStorage` (`senai_pi_tv_cache`), verifica alterações via `known_hash` MD5 e realiza *auto-reload* ao detectar atualização de arquivos (`app_version`) ou manutenção noturna às 03h.
+- **Setor 01 — Avisos Programados & Defesa Civil:**
+  - Cadastro de avisos com data/hora de início e término (saem do ar automaticamente ao expirar), modelos rápidos e opção de **Travar Tela** para comunicados críticos.
+  - Monitoramento automático de alertas meteorológicos oficiais (Defesa Civil / INMET) por município.
+- **Setor 02 — Mapa de Salas, Cursos e Instrutores:**
+  - Grade editável por turno (`Manhã`, `Tarde`, `Noite`, `Integral`) com filtro automático pelo turno vigente.
+  - Suporte a exibição em lista dinâmica, imagem pronta ou geração automática de arte **Full HD (1920×1080)** direto no navegador.
+- **Setor 03 — Aniversariantes do Mês:**
+  - Cadastro com foto ou GIF animado e mensagens de alunos e colegas.
+  - Tela comemorativa exclusiva no dia do aniversário, gerador de arte comemorativa e importação facilitada de listas internas.
+- **Setor 04 — Mídias & Inteligência Artificial:**
+  - Upload *drag-and-drop* de imagens e vídeos (até 500 MB por lote), ajuste individual de tempo de exibição e controle de visibilidade para terminais leves.
+  - Integração com **Google Gemini** para gerar pílulas de conhecimento industrial, **Quiz Técnico do Dia** e curadoria automática de notícias industriais.
+- **Setor 05 — CIPA, Eventos, Repouso & Monitoramento de TVs:**
+  - Painel CIPA com contador automático de dias sem acidentes e recorde histórico.
+  - Calendário acadêmico com contagem regressiva para eventos.
+  - **Monitoramento em tempo real (Heartbeat)** mostrando quais TVs estão online/offline por local.
 
 ---
 
-## 📂 Arquitetura e Estrutura de Arquivos
+## ⚙️ Tecnologias Habilitadoras da Indústria 4.0 Aplicadas
+
+- **Interoperabilidade e Edge Computing:** integração contínua entre servidor web central e terminais de exibição embarcados em **Raspberry Pi** operando em modo *Kiosk* autônomo.
+- **Inteligência Artificial Generativa Aplicada à Educação:** síntese de dicas técnicas, segurança em oficinas e desafios interativos alinhados aos cursos industriais.
+- **Gestão à Vista & Resiliência Operacional:** cache local para manter a exibição funcionando mesmo diante de oscilações momentâneas de rede externa.
+
+---
+
+## 🛠️ Tecnologias Utilizadas
+
+| Camada | Tecnologias |
+| :--- | :--- |
+| **Exibição (Edge / TV)** | Raspberry Pi OS, Chromium em modo `--kiosk`, HTML5, CSS3 fluido, JavaScript (ES6+) |
+| **Painel Administrativo** | HTML5, CSS3, Bootstrap 5, Font Awesome, Canvas API, Web Speech API (Guia por Voz) |
+| **Backend & APIs** | PHP 8+, arquitetura modular com persistência relacional via PDO e sessões seguras |
+| **Integrações** | Google Gemini API (IA Generativa), Open-Meteo (Clima), INMET (Alertas), Feeds RSS industriais |
+
+---
+
+## 🏗️ Estrutura do Projeto
 
 ```text
-TOTEM-SENAI-4.0/
-├── index.php                       # Portal de entrada (inicializa o DB e redireciona quiosques/Pi)
-├── index.html                      # Versão estática alternativa do portal de acesso
-├── index.js                        # Relógio do portal e login administrativo
-├── index.css                       # Estilos do portal inicial
-├── config.js                       # Detecção dinâmica da base (window.PROJECT_BASE) e controle de cache
-│
-├── user/                           # Painel de Exibição (TV / Totem / Quiosque)
-│   ├── index.html                  # Roteador automático (PC/Smart TV vs. Raspberry Pi)
-│   ├── indexuser.html              # Interface padrão (TVs, Totens e navegadores completos)
-│   ├── indexpi.html                # Interface leve e modo quiosque (Raspberry Pi)
-│   ├── css/
-│   │   └── indexuser.css           # Design System responsivo (Horizontal e Vertical/Retrato)
-│   └── js/
-│       ├── indexuser.js            # Motor MediaViewer (versão completa)
-│       ├── drops.js                # Motor DropsEngine (RSS + Gemini IA)
-│       ├── indexpi.js              # Motor MediaViewerPi (1 slide no DOM, watchdog, offline cache)
-│       └── drops_pi.js             # Motor DropsEngine otimizado para Pi
-│
-└── admin/                          # Centro de Controle IHM SENAI
-    ├── indexadminsenai.php         # Painel administrativo por setores (S-01 a S-04)
-    ├── css/
-    │   └── indexadmin.css          # Estilos industriais responsivos + sidebar drawer
-    └── js/
-        ├── indexadmin.js           # Preview ao vivo (AdminSlideshow) e controle do menu lateral
-        ├── upload.js               # Upload drag-and-drop (até 500MB), gestão de mídias e botão IA
-        └── admin_features.js       # Gestão de Avisos, Salas (Canvas 1920x1080), Aniversariantes e Importador Intranet
-    └── php/
-        ├── config.php              # Configurações de banco de dados e diretórios de upload
-        ├── db.php                  # Conexão PDO e criação automática do schema e usuário padrão
-        ├── schema.sql              # Script SQL completo das tabelas do sistema
-        ├── session_config.php      # Configuração segura de sessão (SENAI_ADMIN_SESSION)
-        ├── auth_check.php          # Middleware de autenticação das APIs admin
-        ├── login.php / logout.php  # Autenticação e encerramento de sessão
-        ├── tv_data.php             # Feed consolidado para a TV (com hash MD5 e app_version)
-        ├── avisos_api.php          # CRUD de avisos programados
-        ├── salas_api.php           # CRUD de ensalamento, configuração e upload de arte de salas
-        ├── aniversariantes_api.php # CRUD de aniversariantes, upload de foto/GIF e importação em lote
-        ├── upload.php              # Upload de fotos e vídeos de campanhas
-        ├── list_uploads.php        # Listagem das mídias cadastradas
-        ├── update_time.php         # Ajuste de tempo de exibição de imagens
-        ├── delete_item.php         # Exclusão de mídia e limpeza de cache Pi
-        ├── img_pi.php              # Redimensionador de imagens sob demanda (máx. 1280x720)
-        ├── get_drops.php           # Agregador RSS paralelo (cURL multi) com cache local
-        ├── gemini.php              # Integração Google Gemini API (batch_drops, daily_tip, daily_quiz)
-        └── reset_db.php            # Utilitário administrativo para reset das tabelas midias e usuarios
+ProjetoVagasSenai-main/
+├── index.php                  # Portal de entrada e detecção inicial de modo Kiosk
+├── portal/                    # Estilos e scripts do portal de acesso
+├── assets/                    # Recursos compartilhados (configuração global, acessibilidade e imagens)
+├── uploads/                   # Repositório de mídias publicadas e cache otimizado para Raspberry Pi
+├── backend/
+│   ├── core/                  # Inicialização de ambiente, conexão, sessão e proteção de rotas
+│   ├── services/              # Serviços de IA (Gemini), coleta de notícias (RSS) e alertas meteorológicos
+│   ├── api/                   # Endpoints organizados por domínio (auth, admin e tv)
+│   └── cache/                 # Armazenamento temporário de caches em JSON
+├── admin/                     # Interface administrativa dividida por setores e prévia de transmissão
+└── tv/                        # Player completo (PC/Smart TV) e player leve dedicado (Raspberry Pi)
 ```
 
 ---
 
-## 🔄 Modos de Exibição e Roteamento Inteligente
+## ♿ Acessibilidade e Inclusão
 
-**Na raiz (`index.php` / `index.html`):**
+O painel conta com recursos integrados de acessibilidade compatíveis com leitores de tela (NVDA/Orca) e navegação completa por teclado:
 
-- Detecta parâmetros `?kiosk=1`, hardware ARM/Raspberry Pi (via User-Agent, `platform` ou renderer WebGL VC4/V3D/VideoCore/Broadcom) ou dispositivos fracos em tela cheia e redireciona automaticamente para `./user/index.html`.
-- Para abrir o portal manualmente em um dispositivo embarcado, adicione `?portal=1`.
-
-**Em `user/index.html`:**
-
-- Avalia arquitetura ARM, navegadores embarcados (Midori, Epiphany, Cog, WPE), quantidade de núcleos/RAM (<= 2) e renderer WebGL (VideoCore, SwiftShader, llvmpipe, softpipe).
-- Redireciona automaticamente para `indexpi.html` (hardware limitado) ou `indexuser.html` (hardware padrão).
-
----
-
-## 🛠️ Painel Administrativo por Setores
-
-O painel (`admin/indexadminsenai.php`) é dividido em 4 estações de trabalho para facilitar a operação por diferentes setores da unidade:
-
-### S-01 · Avisos com Prazo (Coordenação)
-
-- Criação de comunicados com data/hora de início e término (`inicio_em` e `fim_em`).
-- Níveis de sinalização: **Atenção** (`warning`), **Urgente** (`urgent`) e **Informativo** (`info`).
-- Modelos rápidos pré-preenchidos (Substituição de Instrutor, Troca de Sala e Aviso Urgente) e opção de exibição simultânea no letreiro inferior.
-
-### S-02 · Salas & Instrutores (Pedagógico)
-
-- Cadastro de Sala/Laboratório, Curso/Turma, Instrutor, Turno (Manhã, Tarde, Noite, Integral) e Status (Em Aula, Substituição, Sala Alterada, Disponível).
-- Exibição na TV em modo **Lista**, **Imagem** ou **Ambos**.
-- **Gerador de Arte HD integrado:** Renderiza automaticamente a grade de salas em um Canvas 1920x1080, permitindo baixar em PNG ou publicar diretamente como imagem na TV.
-
-### S-03 · Aniversariantes (RH / Pessoas)
-
-- Cadastro único com foto ou GIF animado, dia/mês e múltiplas mensagens de homenagem de alunos e colegas (1 por linha).
-- Na TV, exibe o mural do mês atual (6 por página) e, no dia exato do aniversário, gera uma tela comemorativa exclusiva para o aniversariante do dia.
-- **Importador da Intranet FIEMG (Uberaba):** Permite importar colaboradores da Intranet via Bookmarklet de 1 clique (`postMessage`), upload de arquivo `.json`/`.html` ou script de console (capturando nomes, cargos/unidades e fotos em base64).
-- Gerador de arte comemorativa PNG 1920x1080.
-
-### S-04 · Mídias & IA (Comunicação)
-
-- Upload múltiplo (drag & drop) de imagens (JPG, PNG, GIF) e vídeos (MP4, WEBM, MOV) com limite de 500MB.
-- Controle de duração (em segundos) por imagem, pesquisa, exclusão e preview em tempo real.
-- Botão para geração imediata de novas dicas técnicas via Gemini IA com pré-visualização em modal.
+- `Alt + 1` a `Alt + 6`: alternar rapidamente entre os setores do painel
+- `Alt + V`: ativar/desativar o **Guia por Voz** em português
+- `Alt + L` / `Alt + T`: ler todo o setor atual ou apenas listas e tabelas
+- `Alt + S`: ouvir resumo geral do sistema
+- `Alt + C`: ativar/desativar o **Modo Alto Contraste**
+- `Alt + H`: abrir o guia de ajuda e atalhos
 
 ---
 
-## 🔗 Parâmetros de URL (Modo Quiosque e Debug)
+## 📈 Benefícios para a Unidade e para os Alunos
 
-| URL / Parâmetro | Descrição |
-|---|---|
-| `index.php?portal=1` | Força a exibição do portal de acesso mesmo em Raspberry Pi |
-| `index.php?kiosk=1` | Redireciona imediatamente para o painel de exibição |
-| `user/index.html?versao=pi` ou `?pi=1` | Força o uso da versão leve (`indexpi.html`) |
-| `user/index.html?versao=normal` ou `?pi=0` | Força o uso da versão completa (`indexuser.html`) |
-| `user/indexpi.html?lite=0` | Desativa as restrições visuais do `pi-lite-mode` |
-| `user/indexpi.html?video=0` | Desabilita reprodução de vídeos na versão Pi |
-| `user/indexpi.html?drops=0` | Desabilita os cards de notícias/IA na versão Pi |
-| `user/indexpi.html?sound=1` | Tenta iniciar vídeos com áudio desmutado automaticamente |
+| Para os Estudantes | Para a Gestão Escolar |
+| :--- | :--- |
+| Autonomia para localizar salas, oficinas e instrutores rapidamente | Padronização da **Gestão à Vista** entre coordenação, docentes e recepção |
+| Acesso constante a eventos, palestras, cursos e oportunidades de mercado | Redução de atendimentos repetitivos na secretaria e agilidade em avisos urgentes |
+| Reforço diário de normas de segurança (CIPA/NRs) e conteúdos da Indústria 4.0 | Eliminação de murais impressos e facilidade de replicação para outras unidades |
 
 ---
 
-## ⚙️ Requisitos e Instalação
+## 🔒 Segurança e Configuração de Ambiente
 
-### Requisitos do Servidor
-
-- **PHP 8.0+** com as extensões:
-  - `pdo_mysql`
-  - `curl`
-  - `gd` (necessária para o redimensionamento em `img_pi.php`)
-  - `exif` (opcional, recomendada para correção de orientação em fotos JPEG)
-  - `mbstring` e `libxml` / `simplexml`
-- **MySQL 5.7+ / MariaDB 10.3+**
-- Servidor Web **Apache** ou **Nginx** (ajustar `upload_max_filesize` e `post_max_size` no `php.ini` caso envie vídeos de até 500MB).
-
-### Passo a Passo de Instalação
-
-1. Clone ou copie os arquivos para o diretório do seu servidor web (ex: `/var/www/html/totem/` ou `htdocs/Totem/`).
-
-2. Configure o banco de dados em `admin/php/config.php`:
-
-   ```php
-   define('DB_HOST', 'localhost');
-   define('DB_USER', 'seu_usuario');
-   define('DB_PASS', 'sua_senha');
-   define('DB_NAME', 'seu_banco');
-   ```
-
-3. Crie o banco de dados (opcionalmente importe `admin/php/schema.sql`, ou apenas acesse `index.php` uma vez para que `db.php` crie automaticamente todas as tabelas e o usuário inicial).
-
-4. Configure permissões de escrita para o usuário do servidor web nas pastas de upload e cache:
-   - `admin/uploads/photos/`
-   - `admin/uploads/videos/`
-   - `admin/uploads/salas/`
-   - `admin/uploads/aniversariantes/`
-   - `admin/uploads/cache_pi/`
-   - `admin/php/` (para gravação dos arquivos `cache_*.json`, `history_*.json` e `.schema_ready_v2`)
+Por boas práticas de segurança, **nenhuma credencial, senha ou dado de infraestrutura deve ser versionado no repositório**.  
+As configurações sensíveis do ambiente (conexão de servidor, credenciais administrativas e chaves de API) são carregadas exclusivamente por variáveis de ambiente locais em arquivo privado protegido e ignorado pelo Git.
 
 ---
 
-## 🔐 Configurações Importantes
+## 🖥️ Requisitos Mínimos de Operação
 
-### Acesso Administrativo Padrão
-
-Na primeira inicialização sem usuários cadastrados, `admin/php/db.php` cria o usuário `admin` com a senha padrão definida no código (`Senai@2026`). **Altere a senha no banco de dados após a implantação em produção.**
-
-### Chave da API Google Gemini
-
-Para ativar a geração de pílulas técnicas por IA em tempo real, insira sua chave do Google AI Studio em `admin/php/gemini.php`:
-
-```php
-define('GEMINI_API_KEY', 'SUA_CHAVE_AQUI');
-```
-
-Caso a chave não esteja configurada ou a API falhe, o sistema utiliza automaticamente um conjunto variado de cards técnicos offline de fallback.
-
-### Timezone
-
-Os scripts PHP operam explicitamente em `America/Sao_Paulo`.
+- **Terminal de Exibição:** Televisor Full HD / 4K ou Totem Digital com HDMI + Raspberry Pi (Zero W / 3B+ / 4+) ou PC/Smart TV conectado à rede.
+- **Servidor:** Apache ou Nginx com PHP 8+ (`pdo_mysql`, `curl`, `gd`, `mbstring`, `xml`, `fileinfo`) e banco relacional MySQL/MariaDB.
 
 ---
 
-## 📡 Endpoints da API
+## 👤 Autoria
 
-| Endpoint | Método | Autenticação | Finalidade |
-|---|---|---|---|
-| `admin/php/tv_data.php` | GET | Pública | Retorna mídias, avisos ativos, salas, aniversariantes, hora do servidor e hash |
-| `admin/php/get_drops.php` | GET | Pública | Retorna notícias filtradas de feeds RSS com cache de 5 minutos |
-| `admin/php/gemini.php` | GET | Pública | Gera cards IA (`?action=batch_drops`, `daily_tip`, `daily_quiz`) |
-| `admin/php/img_pi.php` | GET | Pública | Redimensiona imagens para Raspberry Pi (`?tipo=...&f=...`) |
-| `admin/php/login.php` | POST | Pública | Autentica o acesso ao painel administrativo |
-| `admin/php/avisos_api.php` | GET / POST | Sessão | Lista, cria, edita, pausa e exclui avisos programados |
-| `admin/php/salas_api.php` | GET / POST | Sessão | Gerencia lista de salas, configurações e upload da arte |
-| `admin/php/aniversariantes_api.php` | GET / POST | Sessão | Gerencia aniversariantes, fotos/GIFs e importação em lote |
-| `admin/php/upload.php` | POST | Sessão | Faz upload de fotos e vídeos para campanhas |
-| `admin/php/list_uploads.php` | GET | Sessão | Lista campanhas cadastradas |
-| `admin/php/update_time.php` | POST | Sessão | Atualiza o tempo de exibição de uma imagem |
-| `admin/php/delete_item.php` | POST | Sessão | Remove mídia e limpa seu cache otimizado |
-
----
-
-## 👨‍💻 Créditos
-
-Desenvolvido por **Lenon Yuri** — SENAI (Sistema de Comunicação Industrial e Gestão de Mídias).
+Desenvolvido por **Lenon Yuri Silva**  
