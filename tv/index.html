@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Carregando Painel - SENAI</title>
+    <style>
+        html,
+        body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            background: #040811;
+            color: #94a3b8;
+            font-family: Arial, Helvetica, sans-serif;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+    </style>
+    <script>
+        (function () {
+            var search = window.location.search || "";
+
+            function getParam(name) {
+                var match = new RegExp("[?&]" + name + "=([^&#]*)", "i").exec(search);
+                return match ? decodeURIComponent(match[1].replace(/\+/g, " ")) : null;
+            }
+
+            // 1. Permite forçar manualmente via URL (?versao=pi ou ?versao=normal)
+            var forcado = getParam("versao") || getParam("pi");
+            if (forcado === "pi" || forcado === "1") {
+                window.location.replace("./display_pi.html" + search);
+                return;
+            }
+            if (forcado === "normal" || forcado === "0") {
+                window.location.replace("./display.html" + search);
+                return;
+            }
+
+            function isRaspberryOuFraco() {
+                var ua = navigator.userAgent || "";
+                var plat = navigator.platform || "";
+
+                // 1. ARM / Raspberry / navegadores embarcados
+                if (/armv6|armv7|armhf|aarch64|raspbian|raspberry|midori|epiphany|luakit|uzbl|linux.*arm/i.test(ua + " " + plat)) {
+                    return true;
+                }
+
+                // 2. Chromium explícito (sem ser Chrome/Edge padrão)
+                if (/Chromium/i.test(ua) && !/Edg\//i.test(ua)) {
+                    return true;
+                }
+
+                // 3. userAgentData (quando em HTTPS/localhost)
+                try {
+                    if (navigator.userAgentData && navigator.userAgentData.brands && /Linux/i.test(ua)) {
+                        var hasChrom = false, hasChrome = false, hasEdge = false;
+                        for (var i = 0; i < navigator.userAgentData.brands.length; i++) {
+                            var b = navigator.userAgentData.brands[i].brand || "";
+                            if (b === "Chromium") hasChrom = true;
+                            if (b === "Google Chrome") hasChrome = true;
+                            if (b === "Microsoft Edge") hasEdge = true;
+                        }
+                        if (hasChrom && !hasChrome && !hasEdge) return true;
+                    }
+                } catch (e) { }
+
+                // 4. CPU / RAM
+                var cores = typeof navigator.hardwareConcurrency === "number" ? navigator.hardwareConcurrency : 0;
+                var ram = typeof navigator.deviceMemory === "number" ? navigator.deviceMemory : 0;
+                if ((cores > 0 && cores <= 2) || (ram > 0 && ram <= 2)) {
+                    return true;
+                }
+
+                // 5. GPU do Raspberry Pi ou renderização por software via WebGL (funciona em HTTP!)
+                try {
+                    var canvas = document.createElement("canvas");
+                    var gl = canvas.getContext("webgl") || canvas.getContext("experimental-webgl");
+                    if (!gl) return true;
+                    var dbg = gl.getExtension("WEBGL_debug_renderer_info");
+                    if (dbg) {
+                        var renderer = gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || "";
+                        if (/VC4|V3D|VideoCore|Broadcom|SwiftShader|llvmpipe|softpipe/i.test(renderer)) {
+                            return true;
+                        }
+                    }
+                } catch (e) { }
+
+                return false;
+            }
+
+            var destino = isRaspberryOuFraco() ? "./display_pi.html" : "./display.html";
+            window.location.replace(destino + search);
+        })();
+    </script>
+    <noscript>
+        <meta http-equiv="refresh" content="0;url=./display_pi.html">
+    </noscript>
+</head>
+
+<body>
+    <span>Iniciando Painel SENAI...</span>
+</body>
+
+</html>

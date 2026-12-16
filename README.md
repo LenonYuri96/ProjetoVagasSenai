@@ -1,247 +1,241 @@
-# 💼 ProjetoVagasSenai — Mural Digital & Gestão de Mídias Institucionais
+# TOTEM SENAI 4.0
 
-> **Plataforma corporativa de Digital Signage para divulgação de vagas de emprego, campanhas de marketing institucional e agregação de notícias em tempo real para totens e TVs do SENAI Uberaba e FIEMG Regional Vale do Rio Grande.**
+Sistema completo de **Comunicação Visual, Gestão de Mídias e Painel Industrial (TV / Totem)** desenvolvido para o ecossistema **SENAI** (com configurações regionais para **Uberaba / FIEMG Regional Vale do Rio Grande**).
 
-🔗 **Repositório Oficial:** [github.com/LYuri26/ProjetoVagasSenai](https://github.com/LYuri26/ProjetoVagasSenai)
-
----
-
-![PHP](https://img.shields.io/badge/PHP-7.4%20%7C%208.x-777BB4?style=for-the-badge&logo=php&logoColor=white)
-![JavaScript](https://img.shields.io/badge/JavaScript-ES6+-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black)
-![Bootstrap](https://img.shields.io/badge/Bootstrap-5.3-7952B3?style=for-the-badge&logo=bootstrap&logoColor=white)
-![HTML5](https://img.shields.io/badge/HTML5-E34F26?style=for-the-badge&logo=html5&logoColor=white)
-![CSS3](https://img.shields.io/badge/CSS3-1572B6?style=for-the-badge&logo=css3&logoColor=white)
-![Raspberry Pi](https://img.shields.io/badge/Raspberry%20Pi-Compatible-C51A4A?style=for-the-badge&logo=raspberry-pi&logoColor=white)
+A solução reúne em uma única plataforma web o gerenciamento de campanhas (fotos e vídeos), avisos programados com prazo de validade, mapa dinâmico de salas e instrutores, mural comemorativo de aniversariantes, letreiro digital (*ticker*), previsão do tempo, agregador de notícias da indústria e geração de pílulas técnicas com Inteligência Artificial (**Google Gemini**), além de contar com um **modo dedicado e otimizado para Raspberry Pi / hardware embarcado**.
 
 ---
 
-## 📌 Sumário
-- [📖 Sobre o Projeto](#-sobre-o-projeto)
-- [🎯 Principais Funcionalidades](#-principais-funcionalidades)
-- [🏛️ Arquitetura e Fluxo de Transmissão](#️-arquitetura-e-fluxo-de-transmissão)
-- [📂 Estrutura de Diretórios](#-estrutura-de-diretórios)
-- [⚙️ Requisitos do Sistema](#️-requisitos-do-sistema)
-- [🚀 Como Instalar e Executar](#-como-instalar-e-executar)
-- [🧩 Módulos do Sistema](#-módulos-do-sistema)
-  - [1. Portal de Acesso (`index.php`)](#1-portal-de-acesso-indexphp)
-  - [2. Painel de Exibição TV/Totem (`user/`)](#2-painel-de-exibição-tvtotem-user)
-  - [3. Painel Administrativo (`admin/`)](#3-painel-administrativo-admin)
-  - [4. Motor DropsEngine & Backend Feed](#4-motor-dropsengine--backend-feed)
-- [🛠️ Tecnologias Utilizadas](#️-tecnologias-utilizadas)
-- [🔒 Segurança e Boas Práticas](#-segurança-e-boas-práticas)
-- [👨‍🏫 Autor](#-autor)
+## 📋 Índice
+
+- [Funcionalidades Principais](#-funcionalidades-principais)
+- [Arquitetura e Estrutura de Arquivos](#-arquitetura-e-estrutura-de-arquivos)
+- [Modos de Exibição e Roteamento Inteligente](#-modos-de-exibição-e-roteamento-inteligente)
+- [Painel Administrativo por Setores](#️-painel-administrativo-por-setores)
+- [Parâmetros de URL (Modo Quiosque e Debug)](#-parâmetros-de-url-modo-quiosque-e-debug)
+- [Requisitos e Instalação](#️-requisitos-e-instalação)
+- [Configurações Importantes](#-configurações-importantes)
+- [Endpoints da API](#-endpoints-da-api)
+- [Créditos](#-créditos)
 
 ---
 
-## 📖 Sobre o Projeto
+## 🚀 Funcionalidades Principais
 
-O **ProjetoVagasSenai** é uma solução completa desenvolvida para centralizar a comunicação visual das unidades do SENAI. Operando como um **Mural Eletrônico Inteligente (Digital Signage)**, a plataforma transmite em carrossel contínuo anúncios de vagas de emprego, cursos técnicos, campanhas institucionais e notícias automatizadas em tempo real (**Drops da Indústria**), consumidas de fontes como G1 Triângulo Mineiro, Portal da Indústria, FIEMG e redes sociais.
+### 📺 Painel de Exibição (`user/`)
 
-O sistema foi arquitetado para operar com **estabilidade ininterrupta (24/7)** em totens de atendimento, Smart TVs e microcomputadores **Raspberry Pi**, com suporte tanto a ambientes com internet ativa quanto em redes fechadas/offline.
+- **Carrossel Inteligente Intercalado:** Combina automaticamente slides especiais (avisos, mapa de salas, aniversariantes), mídias locais (2 por ciclo) e *Drops* de notícias/IA.
+- **Relógio Sincronizado com o Servidor:** Sincroniza hora e data no fuso `America/Sao_Paulo` via `tv_data.php`, garantindo funcionamento correto mesmo em dispositivos sem bateria RTC (como Raspberry Pi).
+- **Previsão do Tempo:** Exibição automática do clima de Uberaba via API **Open-Meteo** (atualização a cada 15 minutos).
+- **Letreiro Digital (*Ticker*):** Exibe avisos marcados para o rodapé, felicitações de aniversariantes do dia e mensagens institucionais do SENAI/FIEMG.
+- **Drops da Indústria & IA:**
+  - Agregação paralela de feeds RSS (`G1 Triângulo`, `Google News` para SENAI Uberaba, FIEMG Regional, SENAI MG, SENAI Nacional, Instagram e LinkedIn) com filtragem semântica e bloqueio de conteúdo político/irrelevante.
+  - Geração automática de cards técnicos (*Desafio Técnico*, *Indústria 4.0*, *Profissões* e *Dicas de Oficina*) via **Google Gemini API** (`admin/php/gemini.php`) com histórico anti-repetição e fallback offline.
+- **Design Responsivo:** Adaptado para TVs 720p, Full HD, 4K e Totens em modo retrato (*portrait*).
+
+### 🍓 Versão Dedicada para Raspberry Pi (`indexpi.html` / `indexpi.js` / `drops_pi.js`)
+
+Projetada especialmente para dispositivos com pouca memória e CPU limitada (como **Raspberry Pi Zero W v1.1 - 512MB RAM / Single Core ARMv6**):
+
+- **DOM Enxuto:** Renderiza apenas **1 slide por vez** no DOM, removendo e limpando elementos `<video>` anteriores para evitar vazamento de memória.
+- **Otimização de Imagens (`img_pi.php`):** Redimensiona automaticamente fotos, mapas de salas e avatares de aniversariantes para no máximo `1280x720` com cache em disco (`uploads/cache_pi/`), mantendo os originais intactos para TVs Full HD/4K.
+- **Modo Lite (`pi-lite-mode`):** Desativa *backdrop-filter*, *blur*, animações contínuas pesadas e camada de confetes, utilizando `transform: scaleX()` na barra de progresso.
+- **Watchdog e Resiliência:** Pula automaticamente vídeos travados após 15 segundos, mantém cache offline em `localStorage` (`senai_pi_tv_cache`), verifica alterações via `known_hash` MD5 e realiza *auto-reload* ao detectar atualização de arquivos (`app_version`) ou manutenção noturna às 03h.
 
 ---
 
-## 🎯 Principais Funcionalidades
-
-- 📌 **Divulgação de Oportunidades & Vagas:** Exibição dinâmica de cartazes, banners e comunicados institucionais.
-- 📤 **Upload em Lote com Drag & Drop:** Envio facilitado de imagens (JPG, PNG, GIF) e vídeos (MP4, WebM) de até 500MB com barra de progresso em tempo real.
-- ⏱️ **Temporização Individualizada:** Controle de tempo de exibição independente por imagem (em segundos), armazenado em banco de dados / JSON.
-- 🎬 **Gestão Fluida de Vídeos:** Reprodução automática de vídeos em tela cheia com avanço programado após o término da mídia.
-- ⚡ **Drops da Indústria (Feeds em Tempo Real):** Agregador inteligente em PHP com cache de 5 minutos, trazendo novidades de Uberaba, Minas Gerais e indústria sem risco de bloqueios por CORS.
-- 🛡️ **Tolerância a Falhas e Modo Offline:** Em caso de perda de sinal de internet, o mural ativa automaticamente uma base de contingência local e continua a exibição das mídias sem travar.
-- 🔒 **Painel Administrativo Autenticado:** Acesso restrito protegido por sessão PHP nativa e modal com validação assíncrona.
-- 🌐 **Roteamento Agnóstico à Pasta:** Compatível nativamente na raiz do servidor (`http://localhost:3000/`), em subpastas (`http://ip/Totem/`) ou em Raspberry Pi.
-- 🔄 **Mecanismo Anti-Cache:** Versionamento automático de CSS e JavaScript via timestamp (`filemtime`), forçando a atualização instantânea nas TVs sempre que um novo arquivo for publicado.
-
----
-
-## 🏛️ Arquitetura e Fluxo de Transmissão
+## 📂 Arquitetura e Estrutura de Arquivos
 
 ```text
-┌────────────────────────────────────────────────────────────────────────┐
-│                        PORTAL PRINCIPAL (index.php)                    │
-│      ├──► Acesso Direto à TV / Totem                                   │
-│      └──► Modal Autenticado com Senha Administrativa                   │
-└───────────────────┬────────────────────────────────┬───────────────────┘
-                    │                                │
-                    ▼                                ▼
-┌──────────────────────────────────────┐ ┌───────────────────────────────┐
-│     PAINEL DE EXIBIÇÃO (user/)       │ │   PAINEL DE CONTROLE (admin/) │
-│  (Mural Contínuo para Recepção/TV)   │ │  - Upload Drag & Drop (500MB) │
-│                                      │ │  - Ajuste de Tempo por Slide  │
-│  Alternância Automática:             │ │  - Exclusão em 1 clique       │
-│  ├── 2x Mídias Locais (Fotos/Vídeos) │ │  - Métricas e Contadores      │
-│  └── 1x Notícia (Drops da Indústria) │ │  - Preview com Singleton JS   │
-└──────────────────▲───────────────────┘ └───────────────┬───────────────┘
-                   │                                     │
-                   └──────────── [ uploads/ ] ───────────┘
-                                 [ db / get_drops.php ]
-```
-
----
-
-## 📂 Estrutura de Diretórios
-
-```text
-ProjetoVagasSenai/
+TOTEM-SENAI-4.0/
+├── index.php                       # Portal de entrada (inicializa o DB e redireciona quiosques/Pi)
+├── index.html                      # Versão estática alternativa do portal de acesso
+├── index.js                        # Relógio do portal e login administrativo
+├── index.css                       # Estilos do portal inicial
+├── config.js                       # Detecção dinâmica da base (window.PROJECT_BASE) e controle de cache
 │
-├── config.js                     # Núcleo de detecção de rotas base e limpeza de cache
-├── index.php                     # Portal inicial de acesso e modal de login
-├── index.css                     # Estilização visual da tela inicial
-├── index.js                      # Lógica do relógio e autenticação assíncrona
-│
-├── admin/                        # Módulo Administrativo
-│   ├── indexadminsenai.php       # Dashboard de controle, métricas e upload
+├── user/                           # Painel de Exibição (TV / Totem / Quiosque)
+│   ├── index.html                  # Roteador automático (PC/Smart TV vs. Raspberry Pi)
+│   ├── indexuser.html              # Interface padrão (TVs, Totens e navegadores completos)
+│   ├── indexpi.html                # Interface leve e modo quiosque (Raspberry Pi)
 │   ├── css/
-│   │   └── indexadmin.css        # Estilos do painel de administração
-│   ├── images/
-│   │   ├── senai-logo-0.png      # Logo oficial SENAI
-│   │   └── favicon.ico           # Favicon do sistema
-│   ├── js/
-│   │   ├── indexadmin.js         # Singleton AdminSlideshow para preview interativo
-│   │   └── upload.js             # Gerenciador de uploads, progresso e listagem
-│   └── php/
-│       ├── auth_check.php        # Validador de sessão ativa (Server-Side)
-│       ├── db.php                # Inicialização e persistência de dados
-│       ├── delete_item.php       # Endpoint para remoção de mídias
-│       ├── get_drops.php         # Agregador de feeds de notícias com cache de 5 min
-│       ├── list_uploads.php      # Listagem de mídias em formato JSON
-│       ├── login.php             # Processamento de autenticação administrativa
-│       ├── logout.php            # Encerramento de sessão
-│       ├── session_config.php    # Configuração de cookies e segurança de sessão
-│       ├── update_time.php       # Atualização de temporização do slide
-│       └── upload.php            # Processamento de uploads de arquivos
+│   │   └── indexuser.css           # Design System responsivo (Horizontal e Vertical/Retrato)
+│   └── js/
+│       ├── indexuser.js            # Motor MediaViewer (versão completa)
+│       ├── drops.js                # Motor DropsEngine (RSS + Gemini IA)
+│       ├── indexpi.js              # Motor MediaViewerPi (1 slide no DOM, watchdog, offline cache)
+│       └── drops_pi.js             # Motor DropsEngine otimizado para Pi
 │
-├── uploads/                      # Armazenamento persistente de mídias
-│   ├── photos/                   # Imagens publicadas
-│   └── videos/                   # Vídeos publicados
-│
-└── user/                         # Módulo de Exibição Pública (TV / Totem)
-    ├── indexuser.html            # Tela principal de transmissão contínua
+└── admin/                          # Centro de Controle IHM SENAI
+    ├── indexadminsenai.php         # Painel administrativo por setores (S-01 a S-04)
     ├── css/
-    │   └── user.css              # Layout otimizado para telas Full HD / 4K
+    │   └── indexadmin.css          # Estilos industriais responsivos + sidebar drawer
     └── js/
-        ├── drops.js              # DropsEngine (Agregação, filtros e contingência)
-        └── indexuser.js          # Orquestrador do carrossel da TV
+        ├── indexadmin.js           # Preview ao vivo (AdminSlideshow) e controle do menu lateral
+        ├── upload.js               # Upload drag-and-drop (até 500MB), gestão de mídias e botão IA
+        └── admin_features.js       # Gestão de Avisos, Salas (Canvas 1920x1080), Aniversariantes e Importador Intranet
+    └── php/
+        ├── config.php              # Configurações de banco de dados e diretórios de upload
+        ├── db.php                  # Conexão PDO e criação automática do schema e usuário padrão
+        ├── schema.sql              # Script SQL completo das tabelas do sistema
+        ├── session_config.php      # Configuração segura de sessão (SENAI_ADMIN_SESSION)
+        ├── auth_check.php          # Middleware de autenticação das APIs admin
+        ├── login.php / logout.php  # Autenticação e encerramento de sessão
+        ├── tv_data.php             # Feed consolidado para a TV (com hash MD5 e app_version)
+        ├── avisos_api.php          # CRUD de avisos programados
+        ├── salas_api.php           # CRUD de ensalamento, configuração e upload de arte de salas
+        ├── aniversariantes_api.php # CRUD de aniversariantes, upload de foto/GIF e importação em lote
+        ├── upload.php              # Upload de fotos e vídeos de campanhas
+        ├── list_uploads.php        # Listagem das mídias cadastradas
+        ├── update_time.php         # Ajuste de tempo de exibição de imagens
+        ├── delete_item.php         # Exclusão de mídia e limpeza de cache Pi
+        ├── img_pi.php              # Redimensionador de imagens sob demanda (máx. 1280x720)
+        ├── get_drops.php           # Agregador RSS paralelo (cURL multi) com cache local
+        ├── gemini.php              # Integração Google Gemini API (batch_drops, daily_tip, daily_quiz)
+        └── reset_db.php            # Utilitário administrativo para reset das tabelas midias e usuarios
 ```
 
 ---
 
-## ⚙️ Requisitos do Sistema
+## 🔄 Modos de Exibição e Roteamento Inteligente
 
-- **Servidor Web:** Apache 2.4+ / Nginx / Servidor Embutido do PHP
-- **PHP:** Versão 7.4 ou superior (Totalmente compatível com PHP 8.x)
-- **Extensões PHP Recomendadas:**
-  - `php-curl` (necessário para consulta de feeds e notícias)
-  - `php-xml` / `php-simplexml` (processamento de feeds RSS)
-  - `php-pdo` / `php-sqlite3` ou `php-mysqli`
-  - `php-mbstring`
-  - `php-json`
-- **Hardware de Exibição:** Smart TV, Computador Desktop ou **Raspberry Pi** (3B+, 4 ou superior com navegador Chromium em modo Kiosk).
+**Na raiz (`index.php` / `index.html`):**
+
+- Detecta parâmetros `?kiosk=1`, hardware ARM/Raspberry Pi (via User-Agent, `platform` ou renderer WebGL VC4/V3D/VideoCore/Broadcom) ou dispositivos fracos em tela cheia e redireciona automaticamente para `./user/index.html`.
+- Para abrir o portal manualmente em um dispositivo embarcado, adicione `?portal=1`.
+
+**Em `user/index.html`:**
+
+- Avalia arquitetura ARM, navegadores embarcados (Midori, Epiphany, Cog, WPE), quantidade de núcleos/RAM (<= 2) e renderer WebGL (VideoCore, SwiftShader, llvmpipe, softpipe).
+- Redireciona automaticamente para `indexpi.html` (hardware limitado) ou `indexuser.html` (hardware padrão).
 
 ---
 
-## 🚀 Como Instalar e Executar
+## 🛠️ Painel Administrativo por Setores
 
-### 1. Clonar o Repositório
-```bash
-git clone https://github.com/LYuri26/ProjetoVagasSenai.git
-cd ProjetoVagasSenai
+O painel (`admin/indexadminsenai.php`) é dividido em 4 estações de trabalho para facilitar a operação por diferentes setores da unidade:
+
+### S-01 · Avisos com Prazo (Coordenação)
+
+- Criação de comunicados com data/hora de início e término (`inicio_em` e `fim_em`).
+- Níveis de sinalização: **Atenção** (`warning`), **Urgente** (`urgent`) e **Informativo** (`info`).
+- Modelos rápidos pré-preenchidos (Substituição de Instrutor, Troca de Sala e Aviso Urgente) e opção de exibição simultânea no letreiro inferior.
+
+### S-02 · Salas & Instrutores (Pedagógico)
+
+- Cadastro de Sala/Laboratório, Curso/Turma, Instrutor, Turno (Manhã, Tarde, Noite, Integral) e Status (Em Aula, Substituição, Sala Alterada, Disponível).
+- Exibição na TV em modo **Lista**, **Imagem** ou **Ambos**.
+- **Gerador de Arte HD integrado:** Renderiza automaticamente a grade de salas em um Canvas 1920x1080, permitindo baixar em PNG ou publicar diretamente como imagem na TV.
+
+### S-03 · Aniversariantes (RH / Pessoas)
+
+- Cadastro único com foto ou GIF animado, dia/mês e múltiplas mensagens de homenagem de alunos e colegas (1 por linha).
+- Na TV, exibe o mural do mês atual (6 por página) e, no dia exato do aniversário, gera uma tela comemorativa exclusiva para o aniversariante do dia.
+- **Importador da Intranet FIEMG (Uberaba):** Permite importar colaboradores da Intranet via Bookmarklet de 1 clique (`postMessage`), upload de arquivo `.json`/`.html` ou script de console (capturando nomes, cargos/unidades e fotos em base64).
+- Gerador de arte comemorativa PNG 1920x1080.
+
+### S-04 · Mídias & IA (Comunicação)
+
+- Upload múltiplo (drag & drop) de imagens (JPG, PNG, GIF) e vídeos (MP4, WEBM, MOV) com limite de 500MB.
+- Controle de duração (em segundos) por imagem, pesquisa, exclusão e preview em tempo real.
+- Botão para geração imediata de novas dicas técnicas via Gemini IA com pré-visualização em modal.
+
+---
+
+## 🔗 Parâmetros de URL (Modo Quiosque e Debug)
+
+| URL / Parâmetro | Descrição |
+|---|---|
+| `index.php?portal=1` | Força a exibição do portal de acesso mesmo em Raspberry Pi |
+| `index.php?kiosk=1` | Redireciona imediatamente para o painel de exibição |
+| `user/index.html?versao=pi` ou `?pi=1` | Força o uso da versão leve (`indexpi.html`) |
+| `user/index.html?versao=normal` ou `?pi=0` | Força o uso da versão completa (`indexuser.html`) |
+| `user/indexpi.html?lite=0` | Desativa as restrições visuais do `pi-lite-mode` |
+| `user/indexpi.html?video=0` | Desabilita reprodução de vídeos na versão Pi |
+| `user/indexpi.html?drops=0` | Desabilita os cards de notícias/IA na versão Pi |
+| `user/indexpi.html?sound=1` | Tenta iniciar vídeos com áudio desmutado automaticamente |
+
+---
+
+## ⚙️ Requisitos e Instalação
+
+### Requisitos do Servidor
+
+- **PHP 8.0+** com as extensões:
+  - `pdo_mysql`
+  - `curl`
+  - `gd` (necessária para o redimensionamento em `img_pi.php`)
+  - `exif` (opcional, recomendada para correção de orientação em fotos JPEG)
+  - `mbstring` e `libxml` / `simplexml`
+- **MySQL 5.7+ / MariaDB 10.3+**
+- Servidor Web **Apache** ou **Nginx** (ajustar `upload_max_filesize` e `post_max_size` no `php.ini` caso envie vídeos de até 500MB).
+
+### Passo a Passo de Instalação
+
+1. Clone ou copie os arquivos para o diretório do seu servidor web (ex: `/var/www/html/totem/` ou `htdocs/Totem/`).
+
+2. Configure o banco de dados em `admin/php/config.php`:
+
+   ```php
+   define('DB_HOST', 'localhost');
+   define('DB_USER', 'seu_usuario');
+   define('DB_PASS', 'sua_senha');
+   define('DB_NAME', 'seu_banco');
+   ```
+
+3. Crie o banco de dados (opcionalmente importe `admin/php/schema.sql`, ou apenas acesse `index.php` uma vez para que `db.php` crie automaticamente todas as tabelas e o usuário inicial).
+
+4. Configure permissões de escrita para o usuário do servidor web nas pastas de upload e cache:
+   - `admin/uploads/photos/`
+   - `admin/uploads/videos/`
+   - `admin/uploads/salas/`
+   - `admin/uploads/aniversariantes/`
+   - `admin/uploads/cache_pi/`
+   - `admin/php/` (para gravação dos arquivos `cache_*.json`, `history_*.json` e `.schema_ready_v2`)
+
+---
+
+## 🔐 Configurações Importantes
+
+### Acesso Administrativo Padrão
+
+Na primeira inicialização sem usuários cadastrados, `admin/php/db.php` cria o usuário `admin` com a senha padrão definida no código (`Senai@2026`). **Altere a senha no banco de dados após a implantação em produção.**
+
+### Chave da API Google Gemini
+
+Para ativar a geração de pílulas técnicas por IA em tempo real, insira sua chave do Google AI Studio em `admin/php/gemini.php`:
+
+```php
+define('GEMINI_API_KEY', 'SUA_CHAVE_AQUI');
 ```
 
-### 2. Permissões de Pastas (Servidores Linux / Raspberry Pi)
-Conceda permissões de escrita para as pastas de mídia e cache:
-```bash
-chmod -R 775 uploads/
-chmod -R 775 admin/php/
-```
+Caso a chave não esteja configurada ou a API falhe, o sistema utiliza automaticamente um conjunto variado de cards técnicos offline de fallback.
 
-### 3. Ajuste de Limites do PHP (`php.ini`)
-Para permitir uploads de vídeos pesados de alta definição, ajuste no seu `php.ini`:
-```ini
-upload_max_filesize = 500M
-post_max_size = 500M
-max_execution_time = 300
-max_input_time = 300
-memory_limit = 512M
-```
+### Timezone
 
-### 4. Executar Localmente
-Para testar utilizando o servidor integrado do PHP:
-```bash
-php -S localhost:3000
-```
-Acesse no seu navegador: `http://localhost:3000`
+Os scripts PHP operam explicitamente em `America/Sao_Paulo`.
 
 ---
 
-## 🧩 Módulos do Sistema
+## 📡 Endpoints da API
 
-### 1. Portal de Acesso (`index.php`)
-Página inicial com design institucional do SENAI. Permite aos visitantes abrir a visualização da TV ou aos gestores acionar o modal de senha para o Painel Administrativo.
-
-### 2. Painel de Exibição TV/Totem (`user/`)
-Projetado para telas grandes com reprodução contínua e sem necessidade de interação humana.
-- Alterna automaticamente 2 mídias locais com 1 card do *Drops da Indústria*.
-- Sincronização em segundo plano sem recarregar a tela.
-
-### 3. Painel Administrativo (`admin/`)
-Dashboard completo para os gestores de comunicação:
-- **Estatísticas Rápidas:** Contador de mídias totais, fotos e vídeos cadastrados.
-- **Preview em Tempo Real:** Visualização idêntica à tela da recepção via padrão *Singleton* (`AdminSlideshow`).
-- **Ajuste de Segundos:** Configuração individual de tempo de exibição para cada anúncio de vaga.
-
-### 4. Motor DropsEngine & Backend Feed (`get_drops.php` & `drops.js`)
-- Agrega notícias e postagens do G1 Triângulo Mineiro, Google News, FIEMG e redes sociais.
-- Realiza deduplicação semântica e filtragem de termos irrelevantes.
-- Organiza o carrossel de forma equilibrada entre categorias (*SENAI Uberaba*, *FIEMG Regional Vale do Rio Grande*, *SENAI Nacional*, *LinkedIn FIEMG*).
+| Endpoint | Método | Autenticação | Finalidade |
+|---|---|---|---|
+| `admin/php/tv_data.php` | GET | Pública | Retorna mídias, avisos ativos, salas, aniversariantes, hora do servidor e hash |
+| `admin/php/get_drops.php` | GET | Pública | Retorna notícias filtradas de feeds RSS com cache de 5 minutos |
+| `admin/php/gemini.php` | GET | Pública | Gera cards IA (`?action=batch_drops`, `daily_tip`, `daily_quiz`) |
+| `admin/php/img_pi.php` | GET | Pública | Redimensiona imagens para Raspberry Pi (`?tipo=...&f=...`) |
+| `admin/php/login.php` | POST | Pública | Autentica o acesso ao painel administrativo |
+| `admin/php/avisos_api.php` | GET / POST | Sessão | Lista, cria, edita, pausa e exclui avisos programados |
+| `admin/php/salas_api.php` | GET / POST | Sessão | Gerencia lista de salas, configurações e upload da arte |
+| `admin/php/aniversariantes_api.php` | GET / POST | Sessão | Gerencia aniversariantes, fotos/GIFs e importação em lote |
+| `admin/php/upload.php` | POST | Sessão | Faz upload de fotos e vídeos para campanhas |
+| `admin/php/list_uploads.php` | GET | Sessão | Lista campanhas cadastradas |
+| `admin/php/update_time.php` | POST | Sessão | Atualiza o tempo de exibição de uma imagem |
+| `admin/php/delete_item.php` | POST | Sessão | Remove mídia e limpa seu cache otimizado |
 
 ---
 
-## 🛠️ Tecnologias Utilizadas
+## 👨‍💻 Créditos
 
-- **Frontend:**
-  - HTML5 Semântico
-  - CSS3 (CSS Grid, Flexbox, Keyframes e Transições Suaves)
-  - JavaScript Vanilla Moderno (ES6+, Classes, Async/Await, AbortController, Fetch API)
-  - [Bootstrap 5.3](https://getbootstrap.com/)
-  - [Font Awesome 6](https://fontawesome.com/)
-  - [Google Fonts (Inter)](https://fonts.google.com/specimen/Inter)
-- **Backend:**
-  - PHP (cURL, SimpleXML, Manipulação de Arquivos e Sessões Nativas)
-  - SQLite / PDO / JSON Storage
-
----
-
-## 🔒 Segurança e Boas Práticas
-
-- **Proteção de Sessão:** Verificação centralizada via `session_config.php` e `auth_check.php` em todos os endpoints administrativos.
-- **Validação de Uploads:** Validação rigorosa de extensões e tipos MIME (`image/jpeg`, `image/png`, `video/mp4`, `video/webm`).
-- **Resiliência de Rede:** Timeout controlado em chamadas de API externas para evitar que instabilidades em serviços de terceiros congelem o painel de exibição.
-
----
-
-## 👨‍🏫 Autor
-
-<table align="center">
-  <tr>
-    <td align="center">
-      <img src="https://github.com/LYuri26.png" width="120px;" style="border-radius: 50%;" alt="Foto do Autor"/><br />
-      <sub><b>Lenon Yuri (LYuri26)</b></sub><br />
-      <sub><i>Professor de Desenvolvimento de Sistemas</i></sub>
-    </td>
-  </tr>
-</table>
-
-### 🎓 Formações Acadêmicas:
-- **Técnico em Informática** – Escola Estadual Professor Guerino Casassanta
-- **Bacharel em Sistemas de Informação** – Universidade Estácio de Sá
-- **Bacharel em Administração** – Instituto Federal de Minas Gerais (IFMG)
-- **Licenciado em Computação** – Instituto Federal do Triângulo Mineiro (IFTM)
-
----
-
-<div align="center">
-  <sub>SENAI - Serviço Nacional de Aprendizagem Industrial | FIEMG Regional Vale do Rio Grande</sub><br>
-  <sub><b>Pelo Futuro do Trabalho</b></sub>
-</div>
+Desenvolvido por **Lenon Yuri** — SENAI (Sistema de Comunicação Industrial e Gestão de Mídias).

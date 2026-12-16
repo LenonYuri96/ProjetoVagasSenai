@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="google" content="notranslate">
+    <title>Painel Quiosque (Raspberry Pi) - SENAI</title>
+
+    <!-- Font Awesome (carregamento nao-bloqueante para nao travar tela no boot) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"
+        media="print" onload="this.media='all'">
+    <noscript>
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    </noscript>
+
+    <!-- Base critica imediata (impede tela branca/quebrada se o CSS demorar ou falhar no boot) -->
+    <style id="pi-critical-shell">
+        *,
+        *::before,
+        *::after {
+            box-sizing: border-box;
+        }
+
+        html,
+        body.user-body {
+            background-color: #040811;
+            color: #f8f9fa;
+            margin: 0 !important;
+            padding: 0 !important;
+            height: 100vh !important;
+            height: 100dvh !important;
+            width: 100vw !important;
+            overflow: hidden !important;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .user-header {
+            background: linear-gradient(90deg, #061021 0%, #091830 50%, #061021 100%);
+            border-bottom: 3px solid #00a1e4;
+            flex-shrink: 0;
+        }
+
+        #display-area {
+            flex: 1;
+            min-height: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .media-container {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .media-container.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .user-footer > .container-fluid {
+            height: 100%;
+            min-width: 0;
+            overflow: hidden;
+        }
+
+        .user-footer {
+            background: #02050b;
+            border-top: 2px solid rgba(0, 161, 228, 0.25);
+            height: 64px;
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+        }
+    </style>
+
+    <!-- Grid e utilitarios responsivos (antes do indexuser.css, igual ao Bootstrap) -->
+    <style id="pi-bootstrap-utils">
+        .container-fluid {
+            width: 100%;
+            padding-inline: clamp(10px, 1.5vw, 24px);
+            margin-inline: auto;
+        }
+
+        .row {
+            display: flex;
+            flex-wrap: nowrap;
+            align-items: center;
+            justify-content: space-between;
+            width: 100%;
+            gap: .75rem;
+        }
+
+        .col-3 {
+            flex: 0 1 24%;
+            min-width: 0;
+        }
+
+        .col-4 {
+            flex: 1 1 34%;
+            min-width: 0;
+        }
+
+        .col-5 {
+            flex: 0 1 42%;
+            min-width: 0;
+        }
+
+        .d-flex {
+            display: flex !important;
+        }
+
+        .d-none {
+            display: none !important;
+        }
+
+        @media (min-width: 768px) {
+            .d-md-block {
+                display: block !important;
+            }
+        }
+
+        .align-items-center {
+            align-items: center !important;
+        }
+
+        .justify-content-end {
+            justify-content: flex-end !important;
+        }
+
+        .flex-grow-1 {
+            flex-grow: 1 !important;
+        }
+
+        .w-100 {
+            width: 100% !important;
+        }
+
+        .gap-3 {
+            gap: clamp(.5rem, 1.2vmin, 1rem) !important;
+        }
+
+        .py-3 {
+            padding-block: clamp(.45rem, 1.2vh, 1rem) !important;
+        }
+
+        .px-4 {
+            padding-inline: clamp(.75rem, 2vw, 1.5rem) !important;
+        }
+
+        .mb-0 {
+            margin-bottom: 0 !important;
+        }
+
+        .mb-3 {
+            margin-bottom: 1rem !important;
+        }
+
+        .me-1 {
+            margin-right: .25rem !important;
+        }
+
+        .me-2 {
+            margin-right: .5rem !important;
+        }
+
+        .text-start {
+            text-align: left !important;
+        }
+
+        .text-center {
+            text-align: center !important;
+        }
+
+        .text-uppercase {
+            text-transform: uppercase !important;
+        }
+
+        .img-fluid {
+            max-width: 100%;
+            height: auto;
+        }
+
+        .font-monospace {
+            font-family: monospace !important;
+        }
+
+        .fw-bold {
+            font-weight: 700 !important;
+        }
+
+        .small {
+            font-size: .875em;
+        }
+
+        .text-white {
+            color: #fff !important;
+        }
+
+        .text-white-50 {
+            color: rgba(255, 255, 255, .55) !important;
+        }
+
+        .text-danger {
+            color: #ef4444 !important;
+        }
+
+        .text-info {
+            color: #38bdf8 !important;
+        }
+
+        .text-warning {
+            color: #f59e0b !important;
+        }
+    </style>
+
+    <link rel="icon" href="../assets/images/senai-logo-0.png" type="image/png">
+
+    <!-- Overrides leves para Pi Zero W + trava de tamanho da logo -->
+    <style id="pi-kiosk-overrides">
+        /* Trava o tamanho da logo (com fallback em px para Chromium antigo do Pi) */
+        .user-header .logo {
+            height: 32px !important;
+            height: clamp(24px, 3.2vmin, 38px) !important;
+            max-height: 38px !important;
+            width: auto !important;
+            max-width: 165px !important;
+            max-width: clamp(110px, 16vw, 180px) !important;
+            object-fit: contain;
+            flex-shrink: 0;
+            display: block;
+        }
+
+        @media (max-height: 620px) {
+            .user-header .logo {
+                height: 24px !important;
+                height: clamp(20px, 2.8vmin, 28px) !important;
+                max-height: 28px !important;
+            }
+        }
+
+        /* Cabecalho responsivo */
+        @media (max-width: 900px),
+        (orientation: portrait) {
+            .user-header .col-3 {
+                flex: 0 0 auto;
+            }
+
+            .user-header .col-4 {
+                flex: 1 1 auto;
+            }
+
+            .user-header .col-5 {
+                flex: 0 0 auto;
+            }
+        }
+
+        @media (max-width: 560px) {
+            .user-header .col-4 {
+                display: none !important;
+            }
+        }
+
+        /* Modo Quiosque */
+        html,
+        body.kiosk-mode {
+            width: 100vw !important;
+            height: 100vh !important;
+            height: 100dvh !important;
+            overflow: hidden !important;
+            user-select: none !important;
+            -webkit-user-select: none !important;
+            touch-action: none !important;
+        }
+
+        body.kiosk-mode,
+        body.kiosk-mode * {
+            cursor: none !important;
+        }
+
+        /* Pi lite: desliga efeitos pesados de CPU */
+        body.pi-lite-mode {
+            font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif !important;
+        }
+
+        body.pi-lite-mode *,
+        body.pi-lite-mode *::before,
+        body.pi-lite-mode *::after {
+            backdrop-filter: none !important;
+            -webkit-backdrop-filter: none !important;
+        }
+
+        body.pi-lite-mode .animate-pulse,
+        body.pi-lite-mode .pulse-dot,
+        body.pi-lite-mode .birthday-item-card.is-today,
+        body.pi-lite-mode .bday-day-halo,
+        body.pi-lite-mode .birthday-today-badge {
+            animation: none !important;
+        }
+
+        body.pi-lite-mode .confetti-layer {
+            display: none !important;
+        }
+
+        /* Transicao suave (so opacity) */
+        body.pi-lite-mode .media-container,
+        body.pi-lite-mode .media-container.active {
+            inset: 0;
+            filter: none !important;
+            -webkit-filter: none !important;
+            transform: none !important;
+            -webkit-transform: none !important;
+        }
+
+        body.pi-lite-mode .media-container {
+            transition: opacity .25s ease !important;
+            will-change: opacity;
+        }
+
+        body.pi-lite-mode .drops-image-overlay {
+            inset: 0;
+        }
+
+        body.pi-lite-mode .bday-day-halo {
+            width: 200px;
+            height: 200px;
+            width: clamp(140px, 26vmin, 340px);
+            height: clamp(140px, 26vmin, 340px);
+            box-shadow: 0 0 28px rgba(245, 158, 11, .35);
+        }
+
+        @media (max-width: 1024px),
+        (orientation: portrait) {
+            body.pi-lite-mode .bday-day-halo {
+                width: 110px;
+                height: 110px;
+                width: clamp(86px, 15vmin, 140px);
+                height: clamp(86px, 15vmin, 140px);
+            }
+        }
+
+        body.pi-lite-mode .slide-progress-bar {
+            width: 100% !important;
+            box-shadow: none !important;
+            transform-origin: left center;
+            -webkit-transform-origin: left center;
+            transform: scaleX(0);
+            -webkit-transform: scaleX(0);
+            will-change: transform;
+        }
+
+        body.pi-lite-mode .user-footer {
+            height: 64px;
+            height: clamp(50px, 7.5vh, 92px);
+            line-height: 64px;
+            line-height: clamp(50px, 7.5vh, 92px);
+        }
+
+        body.pi-lite-mode .ticker:not(.ticker--js) {
+            will-change: transform;
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+        }
+
+        body.pi-lite-mode .ticker-item {
+            font-size: 1.5rem !important;
+            font-size: clamp(1.05rem, 2.2vw, 2.3rem) !important;
+            line-height: inherit !important;
+        }
+
+        @supports not (gap: 1rem) {
+            .user-header .col-5>*+* {
+                margin-left: 1rem;
+            }
+        }
+    </style>
+
+    <!-- Carregador resiliente do indexuser.css (versionado + retry + fallback em cache) -->
+    <script>
+        (function () {
+            var CSS_BASE = "./css/tv_display.css";
+            var CACHE_KEY = "senai_pi_css_cache";
+            var VER_KEY = "senai_pi_css_ver";
+            var verMatch = /[?&]_v=([^&#]+)/.exec(window.location.search || "");
+            var ver = verMatch ? decodeURIComponent(verMatch[1]) : "";
+            var retries = 0;
+            var maxRetries = 6;
+            var fallbackApplied = false;
+
+            function cssIsLoaded() {
+                try {
+                    var val = getComputedStyle(document.documentElement).getPropertyValue("--dark-bg");
+                    return !!(val && val.trim());
+                } catch (e) {
+                    return false;
+                }
+            }
+
+            function injectFallbackFromCache() {
+                if (fallbackApplied || cssIsLoaded()) return;
+                try {
+                    var cachedCss = localStorage.getItem(CACHE_KEY);
+                    if (cachedCss && cachedCss.length > 500) {
+                        var st = document.createElement("style");
+                        st.id = "pi-css-fallback";
+                        st.textContent = cachedCss;
+                        var anchor = document.getElementById("pi-kiosk-overrides");
+                        document.head.insertBefore(st, anchor);
+                        fallbackApplied = true;
+                    }
+                } catch (e) { }
+            }
+
+            function refreshCssCache() {
+                try {
+                    if (ver && localStorage.getItem(VER_KEY) === ver && localStorage.getItem(CACHE_KEY)) {
+                        return;
+                    }
+                    var url = CSS_BASE + (ver ? "?_v=" + encodeURIComponent(ver) : "?_t=" + Date.now());
+                    fetch(url, { cache: "no-store" })
+                        .then(function (r) { return r.ok ? r.text() : ""; })
+                        .then(function (txt) {
+                            if (txt && txt.indexOf("--dark-bg") !== -1) {
+                                localStorage.setItem(CACHE_KEY, txt);
+                                if (ver) localStorage.setItem(VER_KEY, ver);
+                            }
+                        })
+                        .catch(function () { });
+                } catch (e) { }
+            }
+
+            function loadMainCss(attempt) {
+                var old = document.getElementById("main-user-css");
+                if (old && old.parentNode) old.parentNode.removeChild(old);
+
+                var link = document.createElement("link");
+                link.id = "main-user-css";
+                link.rel = "stylesheet";
+
+                var qs = [];
+                if (ver) qs.push("_v=" + encodeURIComponent(ver));
+                if (attempt > 0) qs.push("_retry=" + attempt + "_" + Date.now());
+                link.href = CSS_BASE + (qs.length ? "?" + qs.join("&") : "");
+
+                link.onload = function () {
+                    var fb = document.getElementById("pi-css-fallback");
+                    if (fb && cssIsLoaded() && fb.parentNode) {
+                        fb.parentNode.removeChild(fb);
+                    }
+                    setTimeout(refreshCssCache, 4000);
+                };
+
+                link.onerror = function () {
+                    injectFallbackFromCache();
+                    if (retries < maxRetries) {
+                        retries++;
+                        setTimeout(function () { loadMainCss(retries); }, retries * 2500);
+                    }
+                };
+
+                var anchor = document.getElementById("pi-kiosk-overrides");
+                document.head.insertBefore(link, anchor);
+            }
+
+            loadMainCss(0);
+
+            setTimeout(function () {
+                if (!cssIsLoaded()) {
+                    injectFallbackFromCache();
+                    if (retries < maxRetries) {
+                        retries++;
+                        loadMainCss(retries);
+                    }
+                }
+            }, 3000);
+        })();
+    </script>
+    <noscript>
+        <link rel="stylesheet" href="./css/tv_display.css">
+    </noscript>
+</head>
+
+<body class="user-body kiosk-mode pi-lite-mode">
+    <div class="slide-progress-container">
+        <div id="slide-progress-bar" class="slide-progress-bar"></div>
+    </div>
+
+    <header class="user-header py-3 px-4">
+        <div class="container-fluid">
+            <div class="row align-items-center">
+                <div class="col-3 text-start d-flex align-items-center">
+                    <img src="../assets/images/senai-logo-0.png" alt="Logo SENAI" class="logo">
+                </div>
+                <div class="col-4 text-center">
+                    <h1 class="header-title mb-0 text-uppercase">Painel de Comunicação</h1>
+                </div>
+                <div class="col-5 d-flex align-items-center justify-content-end gap-3">
+                    <div id="weather-display" class="weather-display-container">
+                        <span class="weather-city">UBERABA</span>
+                        <span class="weather-temp">--°C</span>
+                        <span class="weather-emoji">🌡️</span>
+                        <span class="weather-desc">Carregando...</span>
+                    </div>
+                    <div id="clock" class="clock-display font-monospace" aria-hidden="true">--:--:--</div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main id="display-area"></main>
+
+    <footer class="user-footer">
+        <div class="container-fluid d-flex align-items-center w-100">
+            <div class="ticker-prefix px-4">
+                <span class="pulse-dot me-2"></span>
+                <span class="ticker-prefix-text">INFORMA</span>
+            </div>
+            <div class="ticker-wrap flex-grow-1">
+                <div class="ticker">
+                    <div class="ticker-item">
+                        <i class="fab fa-instagram text-danger me-2"></i>
+                        Siga o <strong>SENAI Uberaba</strong> no Instagram para novidades, vagas e cursos presenciais:
+                        <strong>@senaiuberaba</strong>
+                    </div>
+                    <div class="ticker-item">
+                        <i class="fab fa-instagram text-danger me-2"></i>
+                        Acompanhe o desenvolvimento industrial regional: <strong>@fiemgregionalvaledoriogrande</strong>
+                    </div>
+                    <div class="ticker-item">
+                        <i class="fab fa-instagram text-danger me-2"></i>
+                        Fique por dentro das conexões e novidades da indústria de Minas Gerais:
+                        <strong>@fiemgoficial</strong>
+                    </div>
+                    <div class="ticker-item">
+                        <i class="fab fa-instagram text-danger me-2"></i>
+                        Veja as principais inovações tecnológicas e cursos nacionais: <strong>@senai_nacional</strong>
+                    </div>
+                    <div class="ticker-item">
+                        <i class="fas fa-hashtag text-info me-2"></i>
+                        Marque nossas páginas oficiais em suas publicações para compartilhar seu aprendizado na
+                        indústria!
+                    </div>
+                </div>
+            </div>
+            <div class="ticker-credits px-4 d-none d-md-block">
+                <span class="small text-white-50">Desenvolvido por <strong class="text-white">Lenon Yuri</strong></span>
+            </div>
+        </div>
+    </footer>
+
+    <script src="./js/drops_engine.js"></script>
+    <script src="./js/tv_player_pi.js"></script>
+</body>
+
+</html>

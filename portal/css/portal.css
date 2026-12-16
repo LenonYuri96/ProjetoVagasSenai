@@ -1,0 +1,369 @@
+/* ==========================================================================
+   PORTAL DE ACESSO SENAI — RESPONSIVO, ADAPTATIVO E ALTO CONTRASTE GARANTIDO
+   ========================================================================== */
+:root {
+  --senai-blue: #005ca9;
+  --senai-blue-hover: #056fd0;
+  --senai-dark-blue: #022f5e;
+  --senai-navy: #061326;
+  --accent-color: #00a1e4;
+  --emerald-base: #047857;
+  --emerald-dark: #065f46;
+  --emerald-hover: #059669;
+  --surface-bg: #ffffff;
+  --text-main: #0f172a;
+  --text-muted: #475569;
+  --transition-speed: 0.28s;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  min-height: 100vh;
+  min-height: 100dvh;
+  margin: 0;
+  color: var(--text-main);
+  background:
+    radial-gradient(circle at 12% 15%, rgba(0, 161, 228, 0.14), transparent 42%),
+    radial-gradient(circle at 88% 85%, rgba(0, 92, 169, 0.12), transparent 45%),
+    linear-gradient(135deg, #e2e8f0 0%, #cbd5e1 100%);
+  display: flex;
+  flex-direction: column;
+}
+
+/* Foco acessível para teclado */
+:is(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 3px solid #f59e0b !important;
+  outline-offset: 2px !important;
+  box-shadow: 0 0 0 5px rgba(0, 161, 228, 0.35) !important;
+}
+
+/* ==========================================================================
+   NAVBAR SUPERIOR (FUNDO AZUL ESCURO -> TEXTO SEMPRE BRANCO)
+   ========================================================================== */
+.navbar {
+  background: linear-gradient(135deg, var(--senai-blue) 0%, var(--senai-dark-blue) 100%);
+  border-bottom: 3px solid var(--accent-color);
+  padding-block: clamp(0.6rem, 1.4vh, 0.95rem);
+}
+
+.navbar .container {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.navbar-brand img,
+.navbar .logo {
+  height: clamp(30px, 4.2vmin, 42px);
+  width: auto;
+  object-fit: contain;
+  transition: transform var(--transition-speed) ease;
+}
+
+.navbar-brand img:hover,
+.navbar .logo:hover {
+  transform: scale(1.03);
+}
+
+.navbar-title {
+  color: #ffffff !important;
+  letter-spacing: -0.2px;
+  font-size: clamp(1rem, 1.6vw, 1.35rem) !important;
+}
+
+.navbar .ms-auto {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+/* Garante contraste branco sobre fundo azul na navbar */
+.navbar .btn-outline-light,
+.navbar #btn-toggle-voice-guide:not(.btn-success) {
+  --bs-btn-color: #ffffff;
+  --bs-btn-border-color: rgba(255, 255, 255, 0.78);
+  --bs-btn-hover-color: #022547;
+  --bs-btn-hover-bg: #ffffff;
+  --bs-btn-hover-border-color: #ffffff;
+  --bs-btn-active-color: #022547;
+  --bs-btn-active-bg: #e2e8f0;
+  color: #ffffff !important;
+  background-color: rgba(255, 255, 255, 0.1) !important;
+  border-color: rgba(255, 255, 255, 0.78) !important;
+  font-weight: 600;
+  border-radius: 999px;
+  padding: 0.42rem 0.95rem;
+}
+
+.navbar .btn-outline-light:hover,
+.navbar #btn-toggle-voice-guide:not(.btn-success):hover {
+  color: #022547 !important;
+  background-color: #ffffff !important;
+  border-color: #ffffff !important;
+}
+
+.navbar #btn-toggle-voice-guide.btn-success {
+  --bs-btn-color: #ffffff;
+  --bs-btn-bg: #047857;
+  --bs-btn-border-color: #34d399;
+  color: #ffffff !important;
+  background-color: #047857 !important;
+  border-color: #34d399 !important;
+  font-weight: 700;
+  border-radius: 999px;
+  padding: 0.42rem 0.95rem;
+}
+
+#clock {
+  font-size: clamp(0.9rem, 1.3vw, 1.1rem);
+  font-weight: 700;
+  color: #ffffff !important;
+  background: rgba(2, 12, 27, 0.38);
+  padding: 0.4rem 1rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  white-space: nowrap;
+}
+
+/* ==========================================================================
+   CONTEÚDO PRINCIPAL & CARD DE ACESSO
+   ========================================================================== */
+main {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  padding-block: clamp(1.5rem, 4vh, 3.5rem);
+}
+
+.brand-decorator {
+  width: clamp(56px, 8vw, 76px);
+  height: 5px;
+  background: linear-gradient(90deg, var(--senai-blue), var(--accent-color));
+  border-radius: 999px;
+}
+
+.access-card {
+  background: rgba(255, 255, 255, 0.97);
+  color: var(--text-main);
+  border-radius: clamp(16px, 2.5vmin, 24px);
+  box-shadow: 0 24px 56px -14px rgba(15, 23, 42, 0.2);
+  padding: clamp(2rem, 5vmin, 4rem) clamp(1.25rem, 4vmin, 3rem);
+  max-width: min(760px, 94vw);
+  margin: 0 auto;
+  border: 1px solid rgba(203, 213, 225, 0.85);
+  border-top: 5px solid var(--senai-blue);
+}
+
+.welcome-text {
+  color: var(--senai-dark-blue);
+  font-weight: 800;
+  font-size: clamp(1.45rem, 2.8vw, 2.15rem);
+  letter-spacing: -0.5px;
+}
+
+.access-card .lead,
+.access-card .text-muted {
+  color: var(--text-muted) !important;
+  font-size: clamp(0.95rem, 1.4vw, 1.15rem);
+}
+
+.options-container {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: clamp(0.85rem, 2vw, 1.5rem);
+}
+
+.btn-access {
+  padding: clamp(0.9rem, 1.8vmin, 1.15rem) clamp(1.5rem, 3vw, 2.4rem);
+  font-size: clamp(1rem, 1.3vw, 1.12rem);
+  font-weight: 700;
+  border-radius: 14px;
+  transition: all var(--transition-speed) cubic-bezier(0.4, 0, 0.2, 1);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: min(270px, 100%);
+  min-height: 54px;
+  border: none;
+  color: #ffffff !important;
+  box-shadow: 0 8px 18px -4px rgba(15, 23, 42, 0.2);
+}
+
+.btn-user {
+  --bs-btn-color: #ffffff;
+  --bs-btn-hover-color: #ffffff;
+  --bs-btn-active-color: #ffffff;
+  color: #ffffff !important;
+  background: linear-gradient(135deg, var(--senai-blue) 0%, var(--senai-dark-blue) 100%);
+}
+
+.btn-user:hover,
+.btn-user:focus-visible,
+.btn-user:active {
+  color: #ffffff !important;
+  background: linear-gradient(135deg, var(--senai-blue-hover) 0%, #034b91 100%);
+  transform: translateY(-3px);
+  box-shadow: 0 14px 28px rgba(0, 92, 169, 0.36);
+}
+
+.btn-admin {
+  --bs-btn-color: #ffffff;
+  --bs-btn-hover-color: #ffffff;
+  --bs-btn-active-color: #ffffff;
+  color: #ffffff !important;
+  background: linear-gradient(135deg, var(--emerald-base) 0%, var(--emerald-dark) 100%);
+}
+
+.btn-admin:hover,
+.btn-admin:focus-visible,
+.btn-admin:active {
+  color: #ffffff !important;
+  background: linear-gradient(135deg, var(--emerald-hover) 0%, var(--emerald-base) 100%);
+  transform: translateY(-3px);
+  box-shadow: 0 14px 28px rgba(4, 120, 87, 0.36);
+}
+
+/* ==========================================================================
+   MODAL DE AUTENTICAÇÃO
+   ========================================================================== */
+.modal-content {
+  border-radius: 20px;
+  overflow: hidden;
+  background: #ffffff;
+  color: var(--text-main);
+}
+
+.modal-header {
+  background: linear-gradient(135deg, var(--senai-blue) 0%, var(--senai-dark-blue) 100%) !important;
+  color: #ffffff !important;
+  border-bottom: 3px solid var(--accent-color);
+}
+
+.modal-header .modal-title {
+  color: #ffffff !important;
+}
+
+.modal-body .form-label {
+  color: #334155 !important;
+}
+
+.form-control {
+  color: var(--text-main);
+  background-color: #ffffff;
+  border: 2px solid #cbd5e1;
+  border-radius: 12px;
+}
+
+.form-control:focus {
+  border-color: var(--senai-blue);
+  box-shadow: 0 0 0 0.25rem rgba(0, 92, 169, 0.2);
+}
+
+.modal-footer .btn-primary,
+.btn-submit-password {
+  --bs-btn-color: #ffffff;
+  --bs-btn-hover-color: #ffffff;
+  --bs-btn-active-color: #ffffff;
+  color: #ffffff !important;
+  background: linear-gradient(135deg, var(--senai-blue) 0%, var(--senai-dark-blue) 100%);
+  border: none;
+  border-radius: 10px;
+  font-weight: 700;
+  transition: all var(--transition-speed) ease;
+}
+
+.modal-footer .btn-primary:hover,
+.btn-submit-password:hover {
+  color: #ffffff !important;
+  background: linear-gradient(135deg, var(--senai-blue-hover) 0%, #034b91 100%);
+}
+
+.modal-footer .btn-outline-secondary {
+  color: #334155;
+  border-color: #94a3b8;
+  font-weight: 600;
+  border-radius: 10px;
+}
+
+.modal-footer .btn-outline-secondary:hover {
+  color: #ffffff;
+  background-color: #475569;
+  border-color: #475569;
+}
+
+/* ==========================================================================
+   RODAPÉ (FUNDO ESCURO -> TEXTO CLARO LEGÍVEL)
+   ========================================================================== */
+.user-footer {
+  background: linear-gradient(135deg, var(--senai-dark-blue) 0%, #021c38 100%) !important;
+  border-top: 2px solid rgba(0, 161, 228, 0.3);
+  color: #e2e8f0;
+}
+
+.user-footer p,
+.user-footer .text-white-50 {
+  font-size: clamp(0.8rem, 1vw, 0.9rem);
+  color: #cbd5e1 !important;
+}
+
+.user-footer strong {
+  color: #ffffff !important;
+}
+
+/* ==========================================================================
+   ANIMAÇÕES & RESPONSIVIDADE
+   ========================================================================== */
+.fade-in {
+  animation: fadeIn 0.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 576px) {
+  .navbar .ms-auto {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .btn-access {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .modal-footer {
+    flex-direction: column-reverse;
+    gap: 0.5rem;
+  }
+
+  .modal-footer .btn {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
+}

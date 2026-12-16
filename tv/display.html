@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Painel de Visualização - SENAI</title>
+    <script>
+        (function () {
+            var search = window.location.search || "";
+            if (/[?&](versao=normal|pi=0)\b/i.test(search)) return;
+            if (/[?&](versao=pi|pi=1)\b/i.test(search)) {
+                window.location.replace("./display_pi.html" + search);
+                return;
+            }
+
+            function isRaspberryOuFraco() {
+                var ua = navigator.userAgent || "";
+                var plat = navigator.platform || "";
+
+                if (/armv6|armv7|armhf|aarch64|raspbian|raspberry|midori|epiphany|luakit|uzbl|cog|wpe|linux.*arm/i.test(ua + " " + plat)) {
+                    return true;
+                }
+
+                var cores = typeof navigator.hardwareConcurrency === "number" ? navigator.hardwareConcurrency : 0;
+                var ram = typeof navigator.deviceMemory === "number" ? navigator.deviceMemory : 0;
+                if ((cores > 0 && cores <= 2) || (ram > 0 && ram <= 2)) {
+                    return true;
+                }
+
+                if (/Chromium/i.test(ua) && /Linux/i.test(ua) && !/Edg\//i.test(ua) && cores === 0) {
+                    return true;
+                }
+
+                try {
+                    var canvas = document.createElement("canvas");
+                    var gl = canvas.getContext("webgl") || canvas.getContext("experimental-webgl");
+                    if (!gl) return true;
+                    var dbg = gl.getExtension("WEBGL_debug_renderer_info");
+                    if (dbg) {
+                        var renderer = gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || "";
+                        if (/VC4|V3D|VideoCore|Broadcom|SwiftShader|llvmpipe|softpipe/i.test(renderer)) {
+                            return true;
+                        }
+                    }
+                } catch (e) {}
+
+                return false;
+            }
+
+            if (isRaspberryOuFraco()) {
+                window.location.replace("./display_pi.html" + search);
+            }
+        })();
+    </script>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="./css/tv_display.css">
+    <link rel="icon" href="../assets/images/senai-logo-0.png" type="image/png">
+</head>
+
+<body class="user-body kiosk-mode">
+    <div class="slide-progress-container">
+        <div id="slide-progress-bar" class="slide-progress-bar"></div>
+    </div>
+
+    <header class="user-header py-3 px-4">
+        <div class="container-fluid">
+            <div class="row align-items-center">
+                <div class="col-3 text-start d-flex align-items-center">
+                    <img src="../assets/images/senai-logo-0.png" alt="Logo SENAI" class="logo img-fluid">
+                </div>
+                <div class="col-4 text-center">
+                    <h1 class="header-title mb-0 text-uppercase">Painel de Comunicação</h1>
+                </div>
+                <div class="col-5 d-flex align-items-center justify-content-end gap-3">
+                    <div id="weather-display" class="weather-display-container">
+                        <span class="weather-city">UBERABA</span>
+                        <span class="weather-temp">--°C</span>
+                        <span class="weather-emoji">🌡️</span>
+                        <span class="weather-desc">Carregando...</span>
+                    </div>
+                    <div id="clock" class="clock-display font-monospace" aria-hidden="true">--:--:--</div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main id="display-area"></main>
+
+    <footer class="user-footer">
+        <div class="container-fluid d-flex align-items-center w-100">
+            <div class="ticker-prefix px-4">
+                <span class="pulse-dot me-2"></span>
+                <span class="ticker-prefix-text">INFORMA</span>
+            </div>
+            <div class="ticker-wrap flex-grow-1">
+                <div class="ticker">
+                    <div class="ticker-item">
+                        <i class="fab fa-instagram text-danger me-2"></i>
+                        Siga o <strong>SENAI Uberaba</strong> no Instagram para novidades, vagas e cursos presenciais:
+                        <strong>@senaiuberaba</strong>
+                    </div>
+                    <div class="ticker-item">
+                        <i class="fab fa-instagram text-danger me-2"></i>
+                        Acompanhe o desenvolvimento industrial regional: <strong>@fiemgregionalvaledoriogrande</strong>
+                    </div>
+                    <div class="ticker-item">
+                        <i class="fab fa-instagram text-danger me-2"></i>
+                        Fique por dentro das conexões e novidades da indústria de Minas Gerais:
+                        <strong>@fiemgoficial</strong>
+                    </div>
+                    <div class="ticker-item">
+                        <i class="fab fa-instagram text-danger me-2"></i>
+                        Veja as principais inovações tecnológicas e cursos nacionais: <strong>@senai_nacional</strong>
+                    </div>
+                    <div class="ticker-item">
+                        <i class="fas fa-hashtag text-info me-2"></i>
+                        Marque nossas páginas oficiais em suas publicações para compartilhar seu aprendizado na
+                        indústria!
+                    </div>
+                </div>
+            </div>
+            <div class="ticker-credits px-4 d-none d-md-block">
+                <span class="small text-white-50">Desenvolvido por <strong class="text-white">Lenon Yuri</strong></span>
+            </div>
+        </div>
+    </footer>
+
+    <script src="./js/drops_engine.js"></script>
+    <script src="./js/tv_player.js"></script>
+</body>
+
+</html>
