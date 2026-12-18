@@ -156,9 +156,11 @@ class MediaViewer {
 
   getLocalUrl(path) {
     if (!path) return "";
-    if (/^(https?:|\/\/)/i.test(path)) return path;
-    if (this.basePath && path.startsWith(this.basePath)) return path;
-    const clean = path.replace(/^\/+/, "");
+    const raw = String(path).trim();
+    if (/^(?:file|javascript|vbscript):/i.test(raw)) return "";
+    if (/^(https?:|\/\/)/i.test(raw)) return raw;
+    if (this.basePath && raw.startsWith(this.basePath)) return raw;
+    const clean = raw.replace(/^\/+/, "");
     return this.basePath ? this.basePath + clean : "/" + clean;
   }
 
@@ -539,7 +541,21 @@ class MediaViewer {
         cache: "no-store",
         headers: { Pragma: "no-cache", "Cache-Control": "no-cache" },
       });
-      if (!res.ok) throw new Error("Falha ao consultar tv_data.php");
+      if (!res.ok) {
+        let serverDetail = "";
+        try {
+          const errText = await res.text();
+          try {
+            const errJson = JSON.parse(errText);
+            serverDetail = errJson.error || errJson.message || errText;
+          } catch (_) {
+            serverDetail = errText.slice(0, 200);
+          }
+        } catch (_) {}
+        throw new Error(
+          `HTTP ${res.status}${serverDetail ? " - " + serverDetail : ""}`,
+        );
+      }
 
       const data = await res.json();
       this.syncClockFromServer(data, this.getMonotonicMs() - reqStart);
@@ -619,7 +635,7 @@ class MediaViewer {
         }
       }
     } catch (error) {
-      console.warn("Erro ao sincronizar tv_data.php:", error.message);
+      console.warn("Erro ao sincronizar feed.php:", error.message);
     } finally {
       this.isSyncingLocal = false;
     }

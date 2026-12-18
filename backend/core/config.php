@@ -13,10 +13,12 @@ if (!function_exists('senaiLoadEnv')) {
         $vars = [];
 
         $candidates = [
-            dirname(__DIR__, 2) . '/.env', // Raiz do projeto (ex: /Totem/.env)
-            dirname(__DIR__, 1) . '/.env', // /Totem/admin/.env
-            __DIR__ . '/.env',             // /Totem/admin/php/.env
-            dirname(__DIR__, 3) . '/.env', // Um nível acima do projeto (fora da webroot)
+            dirname(__DIR__, 2) . '/.env',           // Raiz do projeto (ex: /Totem/.env)
+            dirname(__DIR__, 1) . '/.env',           // /Totem/backend/.env
+            __DIR__ . '/.env',                       // /Totem/backend/core/.env
+            dirname(__DIR__, 2) . '/admin/.env',     // Legado: /Totem/admin/.env
+            dirname(__DIR__, 2) . '/admin/php/.env', // Legado: /Totem/admin/php/.env
+            dirname(__DIR__, 3) . '/.env',           // Um nível acima do projeto (fora da webroot)
         ];
 
         foreach ($candidates as $envFile) {

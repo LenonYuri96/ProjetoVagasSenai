@@ -1,7 +1,7 @@
 <?php
 require_once __DIR__ . '/config.php';
 
-function getDB() {
+function getDB(bool $ensureSchema = true) {
     static $pdo = null;
     if ($pdo === null) {
         if (defined('DB_ENV_ERROR') && DB_ENV_ERROR !== '') {
@@ -42,11 +42,13 @@ function getDB() {
             }
         }
 
-        senaiEnsureDir(BACKEND_CACHE_DIR);
-        $schemaFlag = BACKEND_CACHE_DIR . '/.schema_ready_v7';
-        if (!is_file($schemaFlag)) {
-            criarTabelas($pdo);
-            @file_put_contents($schemaFlag, '1');
+        if ($ensureSchema) {
+            senaiEnsureDir(BACKEND_CACHE_DIR);
+            $schemaFlag = BACKEND_CACHE_DIR . '/.schema_ready_v8';
+            if (!is_file($schemaFlag)) {
+                criarTabelas($pdo);
+                @file_put_contents($schemaFlag, '1');
+            }
         }
     }
     return $pdo;
@@ -266,4 +268,44 @@ function criarTabelas(PDO $pdo) {
         $stmt = $pdo->prepare("INSERT INTO usuarios (usuario, senha) VALUES (?, ?)");
         $stmt->execute(['admin', $senhaHash]);
     }
+}
+
+function resetarBancoDados(PDO $pdo, bool $clearCache = false): array {
+    $dropped = [];
+    $pdo->exec("SET FOREIGN_KEY_CHECKS = 0");
+    try {
+        $tables = $pdo->query("SHOW TABLES")->fetchAll(PDO::FETCH_COLUMN);
+        foreach ($tables as $tbl) {
+            $safeTbl = str_replace('`', '``', (string)$tbl);
+            $pdo->exec("DROP TABLE IF EXISTS `{$safeTbl}`");
+            $dropped[] = (string)$tbl;
+        }
+    } finally {
+        $pdo->exec("SET FOREIGN_KEY_CHECKS = 1");
+    }
+
+    foreach (glob(BACKEND_CACHE_DIR . '/.schema_ready_*') ?: [] as $flagFile) {
+        if (is_file($flagFile)) {
+            @unlink($flagFile);
+        }
+    }
+
+    if ($clearCache) {
+        foreach (glob(BACKEND_CACHE_DIR . '/*.json') ?: [] as $jsonFile) {
+            if (is_file($jsonFile)) {
+                @unlink($jsonFile);
+            }
+        }
+    }
+
+    criarTabelas($pdo);
+    senaiEnsureDir(BACKEND_CACHE_DIR);
+    @file_put_contents(BACKEND_CACHE_DIR . '/.schema_ready_v8', '1');
+
+    $created = $pdo->query("SHOW TABLES")->fetchAll(PDO::FETCH_COLUMN);
+
+    return [
+        'dropped' => $dropped,
+        'created' => $created,
+    ];
 }

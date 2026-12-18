@@ -262,13 +262,15 @@ class DropsEngine {
 
   resolveAsset(path) {
     if (!path) return null;
-    if (/^(https?:|\/\/|data:)/i.test(path)) {
-      return this.proxyMediaUrl(path);
+    const raw = String(path).trim();
+    if (/^(?:file|javascript|vbscript):/i.test(raw)) return null;
+    if (/^(https?:|\/\/|data:)/i.test(raw)) {
+      return this.proxyMediaUrl(raw);
     }
     if (typeof window.getLocalUrl === "function") {
-      return window.getLocalUrl(path);
+      return window.getLocalUrl(raw);
     }
-    const cleanPath = path.replace(/^\/+/, "");
+    const cleanPath = raw.replace(/^\/+/, "");
     if (window.location.pathname.includes("/tv/") || window.location.pathname.includes("/user/")) {
       return `../${cleanPath}`;
     }

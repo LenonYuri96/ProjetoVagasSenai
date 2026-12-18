@@ -245,9 +245,11 @@ class MediaViewerPi {
 
   getLocalUrl(path) {
     if (!path) return "";
-    if (/^(https?:|\/\/)/i.test(path)) return path;
-    if (this.basePath && path.indexOf(this.basePath) === 0) return path;
-    const clean = path.replace(/^\/+/, "");
+    const raw = String(path).trim();
+    if (/^(?:file|javascript|vbscript):/i.test(raw)) return "";
+    if (/^(https?:|\/\/)/i.test(raw)) return raw;
+    if (this.basePath && raw.indexOf(this.basePath) === 0) return raw;
+    const clean = raw.replace(/^\/+/, "");
     return this.basePath ? this.basePath + clean : "/" + clean;
   }
 
@@ -845,11 +847,26 @@ class MediaViewerPi {
         },
         8000,
       );
-      if (!res.ok) throw new Error("Falha ao consultar tv_data.php");
+      if (!res.ok) {
+        let serverDetail = "";
+        try {
+          const errText = await res.text();
+          try {
+            const errJson = JSON.parse(errText);
+            serverDetail = errJson.error || errJson.message || errText;
+          } catch (_) {
+            serverDetail = errText.slice(0, 200);
+          }
+        } catch (_) {}
+        throw new Error(
+          "HTTP " + res.status + (serverDetail ? " - " + serverDetail : ""),
+        );
+      }
 
       const data = await res.json();
       const rtt = this.getMonotonicMs() - reqStart;
       this.hasSyncedNetworkOnce = true;
+      this.initialRetryDelay = 5000;
 
       this.syncClockFromServer(data, rtt);
       if (this.handleAppVersion(data.app_version)) return;
@@ -873,15 +890,19 @@ class MediaViewerPi {
 
       this.applyTvPayload(data, false);
     } catch (error) {
-      console.warn("Erro ao sincronizar tv_data.php:", error.message);
+      console.warn("Erro ao sincronizar feed.php:", error.message);
       if (!this.hasSyncedNetworkOnce && this.compiledQueue.length === 0) {
         this.loadOfflineCacheIfEmpty();
       }
       if (this.previousLocalHash === "" && !this.initialRetryTimeout) {
+        this.initialRetryDelay = Math.min(
+          30000,
+          Math.round((this.initialRetryDelay || 5000) * 1.5),
+        );
         this.initialRetryTimeout = setTimeout(() => {
           this.initialRetryTimeout = null;
           this.syncLocalContent();
-        }, 5000);
+        }, this.initialRetryDelay);
       }
     } finally {
       this.isSyncingLocal = false;

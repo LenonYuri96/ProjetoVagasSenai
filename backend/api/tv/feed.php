@@ -337,5 +337,10 @@ $dropsCacheFiles = [
     ], $corePayload), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 } catch (Throwable $e) {
     http_response_code(500);
-    echo json_encode(['success' => false, 'error' => $e->getMessage()]);
+    $flags = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES;
+    if (defined('JSON_INVALID_UTF8_SUBSTITUTE')) {
+        $flags |= JSON_INVALID_UTF8_SUBSTITUTE;
+    }
+    $json = json_encode(['success' => false, 'error' => $e->getMessage()], $flags);
+    echo $json !== false ? $json : '{"success":false,"error":"Erro interno no feed.php"}';
 }
