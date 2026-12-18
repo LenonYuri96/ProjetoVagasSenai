@@ -22,6 +22,12 @@ class AdminFeaturesManager {
     };
     this.mesAtual = new Date().getMonth() + 1;
     this.diaAtual = new Date().getDate();
+    this.destaquesList = [];
+    this.conhecaList = [];
+    this.projetosList = [];
+    this.vagasList = [];
+    this.desafio5sList = [];
+    this.palavrasList = [];
 
     this.init();
   }
@@ -69,6 +75,7 @@ class AdminFeaturesManager {
     this.eventos = [];
     this.intervalosList = [];
     this.loadOperacoes();
+    this.loadPessoasDestaques();
     setInterval(() => this.loadOperacoes(true), 25000);
   }
 
@@ -306,6 +313,25 @@ class AdminFeaturesManager {
         this.saveIntervalos();
       });
     }
+
+    // --- NOVOS QUADROS (PESSOAS, PROJETOS, VAGAS, 5S, PALAVRA TÉCNICA) ---
+    document.getElementById("destaque-form")?.addEventListener("submit", (e) => { e.preventDefault(); this.saveDestaque(); });
+    document.getElementById("btn-dest-limpar")?.addEventListener("click", () => this.resetDestaqueForm());
+
+    document.getElementById("conheca-form")?.addEventListener("submit", (e) => { e.preventDefault(); this.saveConheca(); });
+    document.getElementById("btn-conheca-limpar")?.addEventListener("click", () => this.resetConhecaForm());
+
+    document.getElementById("projeto-form")?.addEventListener("submit", (e) => { e.preventDefault(); this.saveProjeto(); });
+    document.getElementById("btn-proj-limpar")?.addEventListener("click", () => this.resetProjetoForm());
+
+    document.getElementById("vaga-form")?.addEventListener("submit", (e) => { e.preventDefault(); this.saveVaga(); });
+    document.getElementById("btn-vaga-limpar")?.addEventListener("click", () => this.resetVagaForm());
+
+    document.getElementById("5s-form")?.addEventListener("submit", (e) => { e.preventDefault(); this.saveDesafio5s(); });
+    document.getElementById("btn-5s-limpar")?.addEventListener("click", () => this.reset5sForm());
+
+    document.getElementById("palavra-form")?.addEventListener("submit", (e) => { e.preventDefault(); this.savePalavra(); });
+    document.getElementById("btn-pal-limpar")?.addEventListener("click", () => this.resetPalavraForm());
   }
 
   showToast(elementId, message, type = "success") {
@@ -2310,6 +2336,496 @@ class AdminFeaturesManager {
     const json = await res.json();
     this.showToast("operacoes-feedback", json.message || "Horários salvos!", json.success ? "success" : "danger");
     await this.loadOperacoes();
+  }
+
+  // =========================================================================
+  // MÓDULO 6: DESTAQUES, CONHEÇA, PROJETOS DE ALUNOS, VAGAS, 5S E PALAVRA
+  // =========================================================================
+  async loadPessoasDestaques() {
+    try {
+      const res = await fetch(this.apiUrl("backend/api/admin/pessoas.php"), { cache: "no-store" });
+      const json = await res.json();
+      if (!json.success) return;
+      this.destaquesList = json.destaques || [];
+      this.conhecaList = json.conheca || [];
+      this.projetosList = json.projetos || [];
+      this.vagasList = json.vagas || [];
+      this.desafio5sList = json.desafio_5s || [];
+      this.palavrasList = json.palavras || [];
+
+      this.renderDestaquesTable();
+      this.renderConhecaTable();
+      this.renderProjetosTable();
+      this.renderVagasTable();
+      this.render5sTable();
+      this.renderPalavrasTable();
+      window.SenaiA11y?.decorateIconsAndForms();
+    } catch (err) {
+      console.error("Erro ao carregar novos quadros:", err);
+    }
+  }
+
+  async postPessoasAction(action, id, feedbackId) {
+    const res = await fetch(this.apiUrl("backend/api/admin/pessoas.php"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action, id }),
+    });
+    const json = await res.json();
+    if (json.message && feedbackId) {
+      this.showToast(feedbackId, json.message, json.success ? "info" : "danger");
+    }
+    await this.loadPessoasDestaques();
+  }
+
+  // --- 1. Funcionário Destaque ---
+  resetDestaqueForm() {
+    document.getElementById("dest-edit-id").value = "";
+    document.getElementById("dest-nome").value = "";
+    document.getElementById("dest-cargo").value = "";
+    document.getElementById("dest-categoria").value = "Inovação Tecnológica";
+    document.getElementById("dest-titulo").value = "";
+    document.getElementById("dest-periodo").value = "";
+    document.getElementById("dest-tempo").value = "15";
+    document.getElementById("dest-foto").value = "";
+    document.getElementById("dest-feito").value = "";
+    document.getElementById("dest-funciona").value = "";
+    document.getElementById("dest-impacto").value = "";
+  }
+
+  async saveDestaque() {
+    const fd = new FormData();
+    fd.append("action", "save_destaque");
+    fd.append("id", document.getElementById("dest-edit-id")?.value || "");
+    fd.append("nome", document.getElementById("dest-nome")?.value.trim() || "");
+    fd.append("cargo_setor", document.getElementById("dest-cargo")?.value.trim() || "Equipe SENAI");
+    fd.append("categoria", document.getElementById("dest-categoria")?.value || "Inovação Tecnológica");
+    fd.append("titulo_inovacao", document.getElementById("dest-titulo")?.value.trim() || "");
+    fd.append("periodo", document.getElementById("dest-periodo")?.value.trim() || "");
+    fd.append("display_time", document.getElementById("dest-tempo")?.value || "15");
+    fd.append("o_que_foi_feito", document.getElementById("dest-feito")?.value.trim() || "");
+    fd.append("como_funciona", document.getElementById("dest-funciona")?.value.trim() || "");
+    fd.append("impacto", document.getElementById("dest-impacto")?.value.trim() || "");
+    const f = document.getElementById("dest-foto");
+    if (f?.files?.length) fd.append("foto", f.files[0]);
+
+    const res = await fetch(this.apiUrl("backend/api/admin/pessoas.php"), { method: "POST", body: fd });
+    const json = await res.json();
+    this.showToast("destaque-feedback", json.message || "Salvo!", json.success ? "success" : "danger");
+    if (json.success) {
+      this.resetDestaqueForm();
+      await this.loadPessoasDestaques();
+    }
+  }
+
+  editDestaque(id) {
+    const d = this.destaquesList.find((x) => Number(x.id) === Number(id));
+    if (!d) return;
+    document.getElementById("dest-edit-id").value = d.id;
+    document.getElementById("dest-nome").value = d.nome || "";
+    document.getElementById("dest-cargo").value = d.cargo_setor || "";
+    document.getElementById("dest-categoria").value = d.categoria || "Inovação Tecnológica";
+    document.getElementById("dest-titulo").value = d.titulo_inovacao || "";
+    document.getElementById("dest-periodo").value = d.periodo || "";
+    document.getElementById("dest-tempo").value = d.display_time || 15;
+    document.getElementById("dest-feito").value = d.o_que_foi_feito || "";
+    document.getElementById("dest-funciona").value = d.como_funciona || "";
+    document.getElementById("dest-impacto").value = d.impacto || "";
+    document.getElementById("dest-nome").focus();
+  }
+
+  renderDestaquesTable() {
+    const tbody = document.getElementById("destaque-table-body");
+    if (!tbody) return;
+    if (!this.destaquesList.length) {
+      tbody.innerHTML = `<tr><td colspan="5" class="text-center text-muted py-4">Nenhum Funcionário Destaque cadastrado.</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = this.destaquesList.map((d) => {
+      const thumb = d.foto && d.foto_exists !== false && d.foto_url
+        ? `<img src="${this.apiUrl(d.foto_url)}" class="rounded-circle me-2" style="width:30px;height:30px;object-fit:cover;">`
+        : `<span class="badge bg-primary rounded-circle me-2"><i class="fas fa-user"></i></span>`;
+      return `
+        <tr>
+          <td><div class="d-flex align-items-center">${thumb}<div><div class="fw-bold">${this.escapeHtml(d.nome)}</div><div class="text-muted">${this.escapeHtml(d.cargo_setor)}</div></div></div></td>
+          <td><div class="fw-semibold">${this.escapeHtml(d.titulo_inovacao)}</div>${d.periodo ? `<span class="badge bg-light text-dark border">${this.escapeHtml(d.periodo)}</span>` : ""}</td>
+          <td><span class="badge bg-info text-dark">${this.escapeHtml(d.categoria)}</span></td>
+          <td>${Number(d.ativo) ? '<span class="badge bg-success">Ativo</span>' : '<span class="badge bg-dark">Pausado</span>'}</td>
+          <td class="text-end text-nowrap">
+            <button class="btn btn-sm btn-outline-secondary me-1" onclick="window.adminFeatures.postPessoasAction('toggle_destaque', ${d.id})" aria-label="Pausar/Ativar destaque ${this.escapeHtml(d.nome)}"><i class="fas ${Number(d.ativo) ? "fa-pause" : "fa-play"}"></i></button>
+            <button class="btn btn-sm btn-outline-primary me-1" onclick="window.adminFeatures.editDestaque(${d.id})" aria-label="Editar destaque ${this.escapeHtml(d.nome)}"><i class="fas fa-pen"></i></button>
+            <button class="btn btn-sm btn-outline-danger" onclick="if(confirm('Remover destaque?')) window.adminFeatures.postPessoasAction('delete_destaque', ${d.id}, 'destaque-feedback')" aria-label="Excluir destaque ${this.escapeHtml(d.nome)}"><i class="fas fa-trash"></i></button>
+          </td>
+        </tr>`;
+    }).join("");
+  }
+
+  // --- 2. Conheça o Instrutor / Funcionário ---
+  resetConhecaForm() {
+    document.getElementById("conheca-edit-id").value = "";
+    document.getElementById("conheca-nome").value = "";
+    document.getElementById("conheca-cargo").value = "";
+    document.getElementById("conheca-especialidade").value = "";
+    document.getElementById("conheca-aniv").value = "";
+    document.getElementById("conheca-tempo-senai").value = "";
+    document.getElementById("conheca-clube").value = "";
+    document.getElementById("conheca-hobby").value = "";
+    document.getElementById("conheca-gostos").value = "";
+    document.getElementById("conheca-curiosidade").value = "";
+    document.getElementById("conheca-frase").value = "";
+    document.getElementById("conheca-slide-tempo").value = "13";
+    document.getElementById("conheca-foto").value = "";
+  }
+
+  async saveConheca() {
+    const fd = new FormData();
+    fd.append("action", "save_conheca");
+    fd.append("id", document.getElementById("conheca-edit-id")?.value || "");
+    fd.append("nome", document.getElementById("conheca-nome")?.value.trim() || "");
+    fd.append("cargo_area", document.getElementById("conheca-cargo")?.value.trim() || "Instrutor SENAI");
+    fd.append("especialidade", document.getElementById("conheca-especialidade")?.value.trim() || "");
+    fd.append("aniversario", document.getElementById("conheca-aniv")?.value.trim() || "");
+    fd.append("tempo_senai", document.getElementById("conheca-tempo-senai")?.value.trim() || "");
+    fd.append("clube_coracao", document.getElementById("conheca-clube")?.value.trim() || "");
+    fd.append("hobby", document.getElementById("conheca-hobby")?.value.trim() || "");
+    fd.append("gostos", document.getElementById("conheca-gostos")?.value.trim() || "");
+    fd.append("curiosidade", document.getElementById("conheca-curiosidade")?.value.trim() || "");
+    fd.append("frase_alunos", document.getElementById("conheca-frase")?.value.trim() || "");
+    fd.append("display_time", document.getElementById("conheca-slide-tempo")?.value || "13");
+    const f = document.getElementById("conheca-foto");
+    if (f?.files?.length) fd.append("foto", f.files[0]);
+
+    const res = await fetch(this.apiUrl("backend/api/admin/pessoas.php"), { method: "POST", body: fd });
+    const json = await res.json();
+    this.showToast("conheca-feedback", json.message || "Salvo!", json.success ? "success" : "danger");
+    if (json.success) {
+      this.resetConhecaForm();
+      await this.loadPessoasDestaques();
+    }
+  }
+
+  editConheca(id) {
+    const c = this.conhecaList.find((x) => Number(x.id) === Number(id));
+    if (!c) return;
+    document.getElementById("conheca-edit-id").value = c.id;
+    document.getElementById("conheca-nome").value = c.nome || "";
+    document.getElementById("conheca-cargo").value = c.cargo_area || "";
+    document.getElementById("conheca-especialidade").value = c.especialidade || "";
+    document.getElementById("conheca-aniv").value = c.aniversario || "";
+    document.getElementById("conheca-tempo-senai").value = c.tempo_senai || "";
+    document.getElementById("conheca-clube").value = c.clube_coracao || "";
+    document.getElementById("conheca-hobby").value = c.hobby || "";
+    document.getElementById("conheca-gostos").value = c.gostos || "";
+    document.getElementById("conheca-curiosidade").value = c.curiosidade || "";
+    document.getElementById("conheca-frase").value = c.frase_alunos || "";
+    document.getElementById("conheca-slide-tempo").value = c.display_time || 13;
+    document.getElementById("conheca-nome").focus();
+  }
+
+  renderConhecaTable() {
+    const tbody = document.getElementById("conheca-table-body");
+    if (!tbody) return;
+    if (!this.conhecaList.length) {
+      tbody.innerHTML = `<tr><td colspan="5" class="text-center text-muted py-4">Nenhum perfil cadastrado.</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = this.conhecaList.map((c) => {
+      const thumb = c.foto && c.foto_exists !== false && c.foto_url
+        ? `<img src="${this.apiUrl(c.foto_url)}" class="rounded-circle me-2" style="width:30px;height:30px;object-fit:cover;">`
+        : `<span class="badge bg-success rounded-circle me-2"><i class="fas fa-user"></i></span>`;
+      return `
+        <tr>
+          <td><div class="d-flex align-items-center">${thumb}<strong>${this.escapeHtml(c.nome)}</strong></div></td>
+          <td><div>${this.escapeHtml(c.cargo_area)}</div>${c.aniversario ? `<span class="badge bg-light text-dark border">🎂 ${this.escapeHtml(c.aniversario)}</span>` : ""}</td>
+          <td class="text-muted">${c.clube_coracao ? `⚽ ${this.escapeHtml(c.clube_coracao)}<br>` : ""}${c.hobby ? `🎯 ${this.escapeHtml(c.hobby)}` : ""}</td>
+          <td>${Number(c.ativo) ? '<span class="badge bg-success">Ativo</span>' : '<span class="badge bg-dark">Pausado</span>'}</td>
+          <td class="text-end text-nowrap">
+            <button class="btn btn-sm btn-outline-secondary me-1" onclick="window.adminFeatures.postPessoasAction('toggle_conheca', ${c.id})" aria-label="Pausar/Ativar perfil ${this.escapeHtml(c.nome)}"><i class="fas ${Number(c.ativo) ? "fa-pause" : "fa-play"}"></i></button>
+            <button class="btn btn-sm btn-outline-primary me-1" onclick="window.adminFeatures.editConheca(${c.id})" aria-label="Editar perfil ${this.escapeHtml(c.nome)}"><i class="fas fa-pen"></i></button>
+            <button class="btn btn-sm btn-outline-danger" onclick="if(confirm('Remover perfil?')) window.adminFeatures.postPessoasAction('delete_conheca', ${c.id}, 'conheca-feedback')" aria-label="Excluir perfil ${this.escapeHtml(c.nome)}"><i class="fas fa-trash"></i></button>
+          </td>
+        </tr>`;
+    }).join("");
+  }
+
+  // --- 3. Projeto de Alunos em Destaque ---
+  resetProjetoForm() {
+    document.getElementById("proj-edit-id").value = "";
+    document.getElementById("proj-titulo").value = "";
+    document.getElementById("proj-curso").value = "";
+    document.getElementById("proj-equipe").value = "";
+    document.getElementById("proj-evento").value = "Mundo SENAI / TCC";
+    document.getElementById("proj-problema").value = "";
+    document.getElementById("proj-tempo").value = "14";
+    document.getElementById("proj-foto").value = "";
+  }
+
+  async saveProjeto() {
+    const fd = new FormData();
+    fd.append("action", "save_projeto");
+    fd.append("id", document.getElementById("proj-edit-id")?.value || "");
+    fd.append("titulo", document.getElementById("proj-titulo")?.value.trim() || "");
+    fd.append("curso_turma", document.getElementById("proj-curso")?.value.trim() || "");
+    fd.append("equipe", document.getElementById("proj-equipe")?.value.trim() || "");
+    fd.append("evento", document.getElementById("proj-evento")?.value.trim() || "Mundo SENAI / TCC");
+    fd.append("problema_resolve", document.getElementById("proj-problema")?.value.trim() || "");
+    fd.append("display_time", document.getElementById("proj-tempo")?.value || "14");
+    const f = document.getElementById("proj-foto");
+    if (f?.files?.length) fd.append("foto", f.files[0]);
+
+    const res = await fetch(this.apiUrl("backend/api/admin/pessoas.php"), { method: "POST", body: fd });
+    const json = await res.json();
+    this.showToast("projeto-feedback", json.message || "Salvo!", json.success ? "success" : "danger");
+    if (json.success) {
+      this.resetProjetoForm();
+      await this.loadPessoasDestaques();
+    }
+  }
+
+  editProjeto(id) {
+    const p = this.projetosList.find((x) => Number(x.id) === Number(id));
+    if (!p) return;
+    document.getElementById("proj-edit-id").value = p.id;
+    document.getElementById("proj-titulo").value = p.titulo || "";
+    document.getElementById("proj-curso").value = p.curso_turma || "";
+    document.getElementById("proj-equipe").value = p.equipe || "";
+    document.getElementById("proj-evento").value = p.evento || "";
+    document.getElementById("proj-problema").value = p.problema_resolve || "";
+    document.getElementById("proj-tempo").value = p.display_time || 14;
+    document.getElementById("proj-titulo").focus();
+  }
+
+  renderProjetosTable() {
+    const tbody = document.getElementById("projeto-table-body");
+    if (!tbody) return;
+    if (!this.projetosList.length) {
+      tbody.innerHTML = `<tr><td colspan="5" class="text-center text-muted py-4">Nenhum projeto de alunos cadastrado.</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = this.projetosList.map((p) => `
+      <tr>
+        <td class="fw-bold">${this.escapeHtml(p.titulo)}</td>
+        <td><div>${this.escapeHtml(p.curso_turma)}</div><small class="text-muted">${this.escapeHtml(p.equipe)}</small></td>
+        <td><span class="badge bg-light text-dark border">${this.escapeHtml(p.evento)}</span></td>
+        <td>${Number(p.ativo) ? '<span class="badge bg-success">Ativo</span>' : '<span class="badge bg-dark">Pausado</span>'}</td>
+        <td class="text-end text-nowrap">
+          <button class="btn btn-sm btn-outline-secondary me-1" onclick="window.adminFeatures.postPessoasAction('toggle_projeto', ${p.id})" aria-label="Pausar/Ativar projeto ${this.escapeHtml(p.titulo)}"><i class="fas ${Number(p.ativo) ? "fa-pause" : "fa-play"}"></i></button>
+          <button class="btn btn-sm btn-outline-primary me-1" onclick="window.adminFeatures.editProjeto(${p.id})" aria-label="Editar projeto ${this.escapeHtml(p.titulo)}"><i class="fas fa-pen"></i></button>
+          <button class="btn btn-sm btn-outline-danger" onclick="if(confirm('Remover projeto?')) window.adminFeatures.postPessoasAction('delete_projeto', ${p.id}, 'projeto-feedback')" aria-label="Excluir projeto ${this.escapeHtml(p.titulo)}"><i class="fas fa-trash"></i></button>
+        </td>
+      </tr>`).join("");
+  }
+
+  // --- 4. Mural de Vagas & Estágios ---
+  resetVagaForm() {
+    document.getElementById("vaga-edit-id").value = "";
+    document.getElementById("vaga-titulo").value = "";
+    document.getElementById("vaga-empresa").value = "";
+    document.getElementById("vaga-tipo").value = "Estágio";
+    document.getElementById("vaga-curso").value = "";
+    document.getElementById("vaga-contato").value = "";
+    document.getElementById("vaga-validade").value = "";
+    document.getElementById("vaga-requisitos").value = "";
+    document.getElementById("vaga-tempo").value = "14";
+    document.getElementById("vaga-foto").value = "";
+  }
+
+  async saveVaga() {
+    const fd = new FormData();
+    fd.append("action", "save_vaga");
+    fd.append("id", document.getElementById("vaga-edit-id")?.value || "");
+    fd.append("titulo_vaga", document.getElementById("vaga-titulo")?.value.trim() || "");
+    fd.append("empresa", document.getElementById("vaga-empresa")?.value.trim() || "");
+    fd.append("tipo", document.getElementById("vaga-tipo")?.value || "Estágio");
+    fd.append("curso_area", document.getElementById("vaga-curso")?.value.trim() || "");
+    fd.append("contato", document.getElementById("vaga-contato")?.value.trim() || "");
+    fd.append("validade", document.getElementById("vaga-validade")?.value || "");
+    fd.append("requisitos", document.getElementById("vaga-requisitos")?.value.trim() || "");
+    fd.append("display_time", document.getElementById("vaga-tempo")?.value || "14");
+    const f = document.getElementById("vaga-foto");
+    if (f?.files?.length) fd.append("foto", f.files[0]);
+
+    const res = await fetch(this.apiUrl("backend/api/admin/pessoas.php"), { method: "POST", body: fd });
+    const json = await res.json();
+    this.showToast("vaga-feedback", json.message || "Salvo!", json.success ? "success" : "danger");
+    if (json.success) {
+      this.resetVagaForm();
+      await this.loadPessoasDestaques();
+    }
+  }
+
+  editVaga(id) {
+    const v = this.vagasList.find((x) => Number(x.id) === Number(id));
+    if (!v) return;
+    document.getElementById("vaga-edit-id").value = v.id;
+    document.getElementById("vaga-titulo").value = v.titulo_vaga || "";
+    document.getElementById("vaga-empresa").value = v.empresa || "";
+    document.getElementById("vaga-tipo").value = v.tipo || "Estágio";
+    document.getElementById("vaga-curso").value = v.curso_area || "";
+    document.getElementById("vaga-contato").value = v.contato || "";
+    document.getElementById("vaga-validade").value = v.validade || "";
+    document.getElementById("vaga-requisitos").value = v.requisitos || "";
+    document.getElementById("vaga-tempo").value = v.display_time || 14;
+    document.getElementById("vaga-titulo").focus();
+  }
+
+  renderVagasTable() {
+    const tbody = document.getElementById("vaga-table-body");
+    if (!tbody) return;
+    if (!this.vagasList.length) {
+      tbody.innerHTML = `<tr><td colspan="5" class="text-center text-muted py-4">Nenhuma vaga cadastrada.</td></tr>`;
+      return;
+    }
+    const today = new Date().toISOString().slice(0, 10);
+    tbody.innerHTML = this.vagasList.map((v) => {
+      const expired = v.validade && v.validade < today;
+      return `
+        <tr>
+          <td><div class="fw-bold">${this.escapeHtml(v.titulo_vaga)}</div><small class="text-muted">${this.escapeHtml(v.empresa)}</small></td>
+          <td><span class="badge bg-info text-dark me-1">${this.escapeHtml(v.tipo)}</span><small>${this.escapeHtml(v.curso_area)}</small></td>
+          <td>${v.validade ? (expired ? `<span class="badge bg-danger">Expirou ${v.validade}</span>` : `<span class="font-monospace">${v.validade}</span>`) : '<span class="text-muted">Sem prazo</span>'}</td>
+          <td>${Number(v.ativo) ? '<span class="badge bg-success">Ativo</span>' : '<span class="badge bg-dark">Pausado</span>'}</td>
+          <td class="text-end text-nowrap">
+            <button class="btn btn-sm btn-outline-secondary me-1" onclick="window.adminFeatures.postPessoasAction('toggle_vaga', ${v.id})" aria-label="Pausar/Ativar vaga ${this.escapeHtml(v.titulo_vaga)}"><i class="fas ${Number(v.ativo) ? "fa-pause" : "fa-play"}"></i></button>
+            <button class="btn btn-sm btn-outline-primary me-1" onclick="window.adminFeatures.editVaga(${v.id})" aria-label="Editar vaga ${this.escapeHtml(v.titulo_vaga)}"><i class="fas fa-pen"></i></button>
+            <button class="btn btn-sm btn-outline-danger" onclick="if(confirm('Remover vaga?')) window.adminFeatures.postPessoasAction('delete_vaga', ${v.id}, 'vaga-feedback')" aria-label="Excluir vaga ${this.escapeHtml(v.titulo_vaga)}"><i class="fas fa-trash"></i></button>
+          </td>
+        </tr>`;
+    }).join("");
+  }
+
+  // --- 5. Desafio 5S das Oficinas ---
+  reset5sForm() {
+    document.getElementById("5s-edit-id").value = "";
+    document.getElementById("5s-local").value = "";
+    document.getElementById("5s-pontuacao").value = "100";
+    document.getElementById("5s-selo").value = "Padrão Ouro 5S";
+    document.getElementById("5s-semana").value = "Semana Atual";
+    document.getElementById("5s-obs").value = "";
+    document.getElementById("5s-tempo").value = "12";
+    document.getElementById("5s-foto").value = "";
+  }
+
+  async saveDesafio5s() {
+    const fd = new FormData();
+    fd.append("action", "save_5s");
+    fd.append("id", document.getElementById("5s-edit-id")?.value || "");
+    fd.append("local_oficina", document.getElementById("5s-local")?.value.trim() || "");
+    fd.append("pontuacao", document.getElementById("5s-pontuacao")?.value || "100");
+    fd.append("selo", document.getElementById("5s-selo")?.value || "Padrão Ouro 5S");
+    fd.append("semana_ref", document.getElementById("5s-semana")?.value.trim() || "Semana Atual");
+    fd.append("observacao", document.getElementById("5s-obs")?.value.trim() || "");
+    fd.append("display_time", document.getElementById("5s-tempo")?.value || "12");
+    const f = document.getElementById("5s-foto");
+    if (f?.files?.length) fd.append("foto", f.files[0]);
+
+    const res = await fetch(this.apiUrl("backend/api/admin/pessoas.php"), { method: "POST", body: fd });
+    const json = await res.json();
+    this.showToast("5s-feedback", json.message || "Salvo!", json.success ? "success" : "danger");
+    if (json.success) {
+      this.reset5sForm();
+      await this.loadPessoasDestaques();
+    }
+  }
+
+  edit5s(id) {
+    const item = this.desafio5sList.find((x) => Number(x.id) === Number(id));
+    if (!item) return;
+    document.getElementById("5s-edit-id").value = item.id;
+    document.getElementById("5s-local").value = item.local_oficina || "";
+    document.getElementById("5s-pontuacao").value = item.pontuacao ?? 100;
+    document.getElementById("5s-selo").value = item.selo || "Padrão Ouro 5S";
+    document.getElementById("5s-semana").value = item.semana_ref || "";
+    document.getElementById("5s-obs").value = item.observacao || "";
+    document.getElementById("5s-tempo").value = item.display_time || 12;
+    document.getElementById("5s-local").focus();
+  }
+
+  render5sTable() {
+    const tbody = document.getElementById("5s-table-body");
+    if (!tbody) return;
+    if (!this.desafio5sList.length) {
+      tbody.innerHTML = `<tr><td colspan="5" class="text-center text-muted py-4">Nenhuma oficina avaliada no Desafio 5S.</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = this.desafio5sList.map((item) => `
+      <tr>
+        <td class="fw-bold">${this.escapeHtml(item.local_oficina)}</td>
+        <td><span class="room-badge-code">${item.pontuacao}/100</span></td>
+        <td><span class="badge bg-warning text-dark me-1">${this.escapeHtml(item.selo)}</span><small class="text-muted">${this.escapeHtml(item.semana_ref)}</small></td>
+        <td>${Number(item.ativo) ? '<span class="badge bg-success">Ativo</span>' : '<span class="badge bg-dark">Pausado</span>'}</td>
+        <td class="text-end text-nowrap">
+          <button class="btn btn-sm btn-outline-secondary me-1" onclick="window.adminFeatures.postPessoasAction('toggle_5s', ${item.id})" aria-label="Pausar/Ativar 5S ${this.escapeHtml(item.local_oficina)}"><i class="fas ${Number(item.ativo) ? "fa-pause" : "fa-play"}"></i></button>
+          <button class="btn btn-sm btn-outline-primary me-1" onclick="window.adminFeatures.edit5s(${item.id})" aria-label="Editar 5S ${this.escapeHtml(item.local_oficina)}"><i class="fas fa-pen"></i></button>
+          <button class="btn btn-sm btn-outline-danger" onclick="if(confirm('Remover registro 5S?')) window.adminFeatures.postPessoasAction('delete_5s', ${item.id}, '5s-feedback')" aria-label="Excluir 5S ${this.escapeHtml(item.local_oficina)}"><i class="fas fa-trash"></i></button>
+        </td>
+      </tr>`).join("");
+  }
+
+  // --- 6. Palavra Técnica do Dia ---
+  resetPalavraForm() {
+    document.getElementById("pal-edit-id").value = "";
+    document.getElementById("pal-termo").value = "";
+    document.getElementById("pal-categoria").value = "Indústria & Qualidade";
+    document.getElementById("pal-definicao").value = "";
+    document.getElementById("pal-exemplo").value = "";
+    document.getElementById("pal-tempo").value = "11";
+  }
+
+  async savePalavra() {
+    const payload = {
+      action: "save_palavra",
+      id: Number(document.getElementById("pal-edit-id")?.value || 0),
+      termo: document.getElementById("pal-termo")?.value.trim() || "",
+      categoria: document.getElementById("pal-categoria")?.value.trim() || "Indústria & Qualidade",
+      definicao: document.getElementById("pal-definicao")?.value.trim() || "",
+      exemplo: document.getElementById("pal-exemplo")?.value.trim() || "",
+      display_time: Number(document.getElementById("pal-tempo")?.value || 11),
+    };
+    const res = await fetch(this.apiUrl("backend/api/admin/pessoas.php"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const json = await res.json();
+    this.showToast("palavra-feedback", json.message || "Salvo!", json.success ? "success" : "danger");
+    if (json.success) {
+      this.resetPalavraForm();
+      await this.loadPessoasDestaques();
+    }
+  }
+
+  editPalavra(id) {
+    const w = this.palavrasList.find((x) => Number(x.id) === Number(id));
+    if (!w) return;
+    document.getElementById("pal-edit-id").value = w.id;
+    document.getElementById("pal-termo").value = w.termo || "";
+    document.getElementById("pal-categoria").value = w.categoria || "";
+    document.getElementById("pal-definicao").value = w.definicao || "";
+    document.getElementById("pal-exemplo").value = w.exemplo || "";
+    document.getElementById("pal-tempo").value = w.display_time || 11;
+    document.getElementById("pal-termo").focus();
+  }
+
+  renderPalavrasTable() {
+    const tbody = document.getElementById("palavra-table-body");
+    if (!tbody) return;
+    if (!this.palavrasList.length) {
+      tbody.innerHTML = `<tr><td colspan="5" class="text-center text-muted py-4">Nenhuma palavra técnica cadastrada.</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = this.palavrasList.map((w) => `
+      <tr>
+        <td class="fw-bold text-primary">${this.escapeHtml(w.termo)}</td>
+        <td><span class="badge bg-light text-dark border">${this.escapeHtml(w.categoria)}</span></td>
+        <td class="text-muted">${this.escapeHtml(w.definicao)}</td>
+        <td>${Number(w.ativo) ? '<span class="badge bg-success">Ativo</span>' : '<span class="badge bg-dark">Pausado</span>'}</td>
+        <td class="text-end text-nowrap">
+          <button class="btn btn-sm btn-outline-secondary me-1" onclick="window.adminFeatures.postPessoasAction('toggle_palavra', ${w.id})" aria-label="Pausar/Ativar palavra ${this.escapeHtml(w.termo)}"><i class="fas ${Number(w.ativo) ? "fa-pause" : "fa-play"}"></i></button>
+          <button class="btn btn-sm btn-outline-primary me-1" onclick="window.adminFeatures.editPalavra(${w.id})" aria-label="Editar palavra ${this.escapeHtml(w.termo)}"><i class="fas fa-pen"></i></button>
+          <button class="btn btn-sm btn-outline-danger" onclick="if(confirm('Remover palavra?')) window.adminFeatures.postPessoasAction('delete_palavra', ${w.id}, 'palavra-feedback')" aria-label="Excluir palavra ${this.escapeHtml(w.termo)}"><i class="fas fa-trash"></i></button>
+        </td>
+      </tr>`).join("");
   }
 }
 

@@ -1,0 +1,1702 @@
+/**
+ * MediaViewer - Motor de Controle de Slideshow e Painel Industrial SENAI (TV/Totem)
+ */
+class MediaViewer {
+  constructor() {
+    const path = window.location.pathname;
+    const match = path.match(/^(.*\/)(?:tv|user|admin)\//);
+    this.basePath = match ? match[1] : "/";
+    if (this.basePath === "/") this.basePath = "";
+
+    this.localSlides = [];
+    this.activeNotices = [];
+    this.roomsConfig = null;
+    this.roomsList = [];
+    this.newsDrops = [];
+
+    this.compiledQueue = [];
+    this.currentIndex = 0;
+    this.slideshowTimeout = null;
+    this.currentVideoListener = null;
+    this.mediaElements = [];
+
+    this.previousLocalHash = "";
+    this.previousNewsHash = "";
+    this.previousTickerHash = "";
+    this.needsRebuild = false;
+    this.isFullscreenActive = false;
+    this.currentAppVersion = null;
+    this.isSyncingLocal = false;
+
+    this.serverWallUtcMs = null;
+    this.serverEpochMs = null;
+    this.serverSyncMonoMs = null;
+
+    this.birthdaysConfig = null;
+    this.birthdaysList = [];
+    this.cipaData = null;
+    this.eventosList = [];
+    this.intervalosConfig = null;
+    this.turnoAtual = "";
+    this.weatherAlertText = "";
+    this.lastIntervalKey = "";
+    this.quizRevealTimeout = null;
+    this.intervalCountdownInterval = null;
+    this.unidadeFechadaConfig = null;
+    this.isSleepingMode = false;
+    this.lastSleepCheckKey = "";
+    this.deviceInfo = this.getOrCreateDeviceIdentity("normal");
+    this.mesAtual = new Date().getMonth() + 1;
+    this.diaAtual = new Date().getDate();
+
+    window.__SENAI_GET_SERVER_EPOCH_MS__ = () => this.getSyncedEpochMs();
+
+    const tickerEl = document.querySelector(".ticker");
+    this.defaultTickerHtml = tickerEl ? tickerEl.innerHTML : "";
+
+    this.init();
+  }
+
+  getMonotonicMs() {
+    return typeof performance !== "undefined" &&
+      typeof performance.now === "function"
+      ? performance.now()
+      : Date.now();
+  }
+
+  syncClockFromServer(data, rttMs) {
+    if (!data) return;
+    const halfRtt = Math.min(1500, Math.max(0, Math.round((rttMs || 0) / 2)));
+    const monoNow = this.getMonotonicMs();
+
+    if (data.server_parts && typeof data.server_parts.year === "number") {
+      const p = data.server_parts;
+      this.serverWallUtcMs =
+        Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) +
+        halfRtt;
+      this.serverSyncMonoMs = monoNow;
+      this.mesAtual = p.month;
+      this.diaAtual = p.day;
+    }
+
+    if (typeof data.server_epoch_ms === "number" && data.server_epoch_ms > 0) {
+      this.serverEpochMs = data.server_epoch_ms + halfRtt;
+      if (this.serverSyncMonoMs === null) this.serverSyncMonoMs = monoNow;
+    }
+  }
+
+  getSyncedEpochMs() {
+    if (this.serverEpochMs !== null && this.serverSyncMonoMs !== null) {
+      return (
+        this.serverEpochMs +
+        Math.max(0, this.getMonotonicMs() - this.serverSyncMonoMs)
+      );
+    }
+    return Date.now();
+  }
+
+  getSyncedWallParts() {
+    if (this.serverWallUtcMs !== null && this.serverSyncMonoMs !== null) {
+      const d = new Date(
+        this.serverWallUtcMs +
+          Math.max(0, this.getMonotonicMs() - this.serverSyncMonoMs),
+      );
+      return {
+        hour: d.getUTCHours(),
+        minute: d.getUTCMinutes(),
+        second: d.getUTCSeconds(),
+        weekday: d.getUTCDay(),
+      };
+    }
+    const now = new Date();
+    return {
+      hour: now.getHours(),
+      minute: now.getMinutes(),
+      second: now.getSeconds(),
+      weekday: now.getDay(),
+    };
+  }
+
+  getOrCreateDeviceIdentity(defaultMode) {
+    try {
+      const params = new URLSearchParams(window.location.search || "");
+      const paramId = (params.get("device") || "").replace(
+        /[^a-zA-Z0-9_-]/g,
+        "",
+      );
+      const paramName = (
+        params.get("nome") ||
+        params.get("device_name") ||
+        ""
+      ).trim();
+      let storedId = localStorage.getItem("senai_tv_device_id") || "";
+      if (paramId) {
+        storedId = paramId;
+      } else if (!storedId) {
+        storedId = "tv_" + Math.random().toString(36).slice(2, 8);
+        localStorage.setItem("senai_tv_device_id", storedId);
+      }
+      const defaultName =
+        defaultMode === "pi" ? "Raspberry Pi TV" : "Painel TV / Navegador";
+      return {
+        id: storedId,
+        name: paramName || storedId.replace(/^tv_/, "TV "),
+        fallbackName: paramName || defaultName,
+        mode: defaultMode,
+      };
+    } catch (_) {
+      return {
+        id: "tv_default",
+        name: "Painel TV",
+        fallbackName: "Painel TV",
+        mode: defaultMode,
+      };
+    }
+  }
+
+  getLocalUrl(path) {
+    if (!path) return "";
+    const raw = String(path).trim();
+    if (/^(?:file|javascript|vbscript):/i.test(raw)) return "";
+    if (/^(https?:|\/\/)/i.test(raw)) return raw;
+    if (this.basePath && raw.startsWith(this.basePath)) return raw;
+    const clean = raw.replace(/^\/+/, "");
+    return this.basePath ? this.basePath + clean : "/" + clean;
+  }
+
+  escapeHtml(text) {
+    const div = document.createElement("div");
+    div.textContent = text ?? "";
+    return div.innerHTML;
+  }
+
+  isBirthdayToday(person) {
+    if (!person) return false;
+    if (this.serverWallUtcMs !== null) {
+      return (
+        Number(person.dia) === Number(this.diaAtual) &&
+        Number(person.mes) === Number(this.mesAtual)
+      );
+    }
+    return person.is_today === true || Number(person.is_today) === 1;
+  }
+
+  init() {
+    this.setupClock();
+    this.setupWeather();
+    this.setupTicker();
+    this.startIntervalWatcher();
+    this.setupGlobalInteractions();
+    this.setupTvFullscreenMode();
+    this.startPollingCycles();
+  }
+
+  setupClock() {
+    const pad = (n) => (n < 10 ? "0" + n : String(n));
+    const updateClock = () => {
+      const clockElement = document.getElementById("clock");
+      if (clockElement) {
+        const p = this.getSyncedWallParts();
+        clockElement.textContent = `${pad(p.hour)}:${pad(p.minute)}:${pad(p.second)}`;
+      }
+    };
+    updateClock();
+    setInterval(updateClock, 1000);
+  }
+
+  setupWeather() {
+    let hasLoadedWeather = false;
+
+    const updateWeather = async () => {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 6000);
+
+      try {
+        const res = await fetch(
+          "https://api.open-meteo.com/v1/forecast?latitude=-19.75&longitude=-47.94&current_weather=true",
+          { signal: controller.signal },
+        );
+        if (res.ok) {
+          const data = await res.json();
+          const temp = Math.round(data.current_weather.temperature);
+          const code = data.current_weather.weathercode;
+
+          const weatherMap = {
+            0: { desc: "Céu Limpo", emoji: "☀️" },
+            1: { desc: "Limpo", emoji: "🌤️" },
+            2: { desc: "Parc. Nublado", emoji: "⛅" },
+            3: { desc: "Nublado", emoji: "☁️" },
+            45: { desc: "Nevoeiro", emoji: "🌫️" },
+            48: { desc: "Nevoeiro", emoji: "🌫️" },
+            51: { desc: "Chuvisco", emoji: "🌧️" },
+            53: { desc: "Chuvisco", emoji: "🌧️" },
+            55: { desc: "Chuvisco", emoji: "🌧️" },
+            61: { desc: "Chuva Leve", emoji: "🌧️" },
+            63: { desc: "Chuva", emoji: "🌧️" },
+            65: { desc: "Chuva Forte", emoji: "🌧️" },
+            71: { desc: "Neve Leve", emoji: "❄️" },
+            73: { desc: "Neve", emoji: "❄️" },
+            75: { desc: "Neve Forte", emoji: "❄️" },
+            77: { desc: "Granizo", emoji: "🌨️" },
+            80: { desc: "Pancadas", emoji: "🌧️" },
+            81: { desc: "Pancadas", emoji: "🌧️" },
+            82: { desc: "Tempestade", emoji: "⛈️" },
+            85: { desc: "Pancadas Neve", emoji: "❄️" },
+            86: { desc: "Pancadas Neve", emoji: "❄️" },
+            95: { desc: "Tempestade", emoji: "⛈️" },
+            96: { desc: "Tempestade", emoji: "⛈️" },
+            99: { desc: "Tempestade", emoji: "⛈️" },
+          };
+
+          const weatherInfo = weatherMap[code] || {
+            desc: "Clima",
+            emoji: "🌡️",
+          };
+          const weatherElement = document.getElementById("weather-display");
+          if (weatherElement) {
+            hasLoadedWeather = true;
+            weatherElement.innerHTML = `
+              <span class="weather-city">UBERABA</span>
+              <span class="weather-temp">${temp}°C</span>
+              <span class="weather-emoji">${weatherInfo.emoji}</span>
+              <span class="weather-desc">${weatherInfo.desc}</span>
+            `;
+          }
+        }
+      } catch (error) {
+        console.warn("Falha ao buscar dados climáticos:", error.message);
+        if (!hasLoadedWeather) {
+          const weatherElement = document.getElementById("weather-display");
+          if (weatherElement) {
+            weatherElement.innerHTML = `
+              <span class="weather-city">UBERABA</span>
+              <span class="weather-temp">--°C</span>
+              <span class="weather-emoji">🌡️</span>
+              <span class="weather-desc">Indisponível</span>
+            `;
+          }
+        }
+      } finally {
+        clearTimeout(timeoutId);
+      }
+    };
+    updateWeather();
+    setInterval(updateWeather, 15 * 60 * 1000);
+  }
+
+  setupTicker() {
+    this.tickerItems = Array.isArray(this.tickerItems) ? this.tickerItems : [];
+    if (!this.tickerBound) {
+      this.tickerBound = true;
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(() => this.refreshTicker(false));
+      }
+      window.addEventListener("load", () => this.refreshTicker(false));
+      window.addEventListener("resize", () => this.refreshTicker(false));
+      document.addEventListener("visibilitychange", () => {
+        this.tickerLastTime = performance.now();
+      });
+    }
+    this.refreshTicker(true);
+    this.startTickerAnimation();
+  }
+
+  refreshTicker(resetPosition = false) {
+    const tickerWrap = document.querySelector(".ticker-wrap");
+    const tickerTrack = document.querySelector(".ticker");
+    if (!tickerWrap || !tickerTrack) return;
+
+    tickerTrack.querySelectorAll('.ticker-item[data-clone="1"]').forEach((c) => c.remove());
+
+    const baseItems = Array.from(tickerTrack.querySelectorAll(".ticker-item"));
+    if (baseItems.length === 0) {
+      this.tickerItems = [];
+      return;
+    }
+
+    tickerTrack.classList.add("ticker--js");
+
+    baseItems.forEach((el) => {
+      el.style.visibility = "hidden";
+      el.style.transform = "none";
+    });
+
+    const wrapWidth = tickerWrap.clientWidth || window.innerWidth || 1280;
+    let totalWidth = baseItems.reduce((sum, el) => sum + (Math.ceil(el.offsetWidth) || 300), 0);
+
+    let guard = 0;
+    while (totalWidth < wrapWidth * 2 && totalWidth > 0 && guard < 12) {
+      guard++;
+      baseItems.forEach((orig) => {
+        const clone = orig.cloneNode(true);
+        clone.setAttribute("aria-hidden", "true");
+        clone.setAttribute("data-clone", "1");
+        clone.style.visibility = "hidden";
+        clone.style.transform = "none";
+        tickerTrack.appendChild(clone);
+      });
+      totalWidth = Array.from(tickerTrack.querySelectorAll(".ticker-item")).reduce(
+        (sum, el) => sum + (Math.ceil(el.offsetWidth) || 300),
+        0
+      );
+    }
+
+    let cursorX = resetPosition
+      ? Math.max(0, wrapWidth - 180)
+      : (this.tickerItems.length > 0 ? Math.min(...this.tickerItems.map((i) => i.x)) : Math.max(0, wrapWidth - 180));
+
+    if (!isFinite(cursorX)) {
+      cursorX = Math.max(0, wrapWidth - 180);
+    }
+
+    this.tickerItems = Array.from(tickerTrack.querySelectorAll(".ticker-item")).map((el) => {
+      const width = Math.ceil(el.offsetWidth) || 300;
+      const item = { el, width, x: cursorX };
+      cursorX += width;
+      return item;
+    });
+  }
+
+  startTickerAnimation() {
+    if (this.tickerAnimRunning) return;
+    this.tickerAnimRunning = true;
+
+    const SPEED_PX_PER_SEC = 125;
+    this.tickerLastTime = performance.now();
+
+    const animate = (now) => {
+      const dt = Math.min((now - this.tickerLastTime) / 1000, 0.05);
+      this.tickerLastTime = now;
+
+      const tickerWrap = document.querySelector(".ticker-wrap");
+      const wrapWidth = (tickerWrap && tickerWrap.clientWidth) || window.innerWidth || 1280;
+      const items = this.tickerItems || [];
+
+      if (items.length > 0) {
+        const move = SPEED_PX_PER_SEC * dt;
+        let maxRight = -Infinity;
+
+        for (let i = 0; i < items.length; i++) {
+          items[i].x -= move;
+          const right = items[i].x + items[i].width;
+          if (right > maxRight) maxRight = right;
+        }
+
+        for (let i = 0; i < items.length; i++) {
+          if (items[i].x + items[i].width < -20) {
+            items[i].x = Math.max(maxRight, wrapWidth);
+            maxRight = items[i].x + items[i].width;
+          }
+
+          const item = items[i];
+          if (item.x > wrapWidth + 50 || item.x + item.width < -50) {
+            item.el.style.visibility = "hidden";
+          } else {
+            item.el.style.visibility = "visible";
+            item.el.style.transform = `translate3d(${item.x.toFixed(1)}px, 0, 0)`;
+          }
+        }
+      }
+
+      requestAnimationFrame(animate);
+    };
+
+    requestAnimationFrame(animate);
+  }
+
+  getActiveIntervalWindow() {
+    const cfg = this.intervalosConfig;
+    if (!cfg || !cfg.ativo || !Array.isArray(cfg.horarios)) return null;
+    const p = this.getSyncedWallParts();
+    const nowSec = p.hour * 3600 + p.minute * 60 + p.second;
+
+    for (let i = 0; i < cfg.horarios.length; i++) {
+      const w = cfg.horarios[i];
+      const iniParts = String(w.inicio || "").split(":");
+      const fimParts = String(w.fim || "").split(":");
+      const ih = Number(iniParts[0]);
+      const im = Number(iniParts[1]);
+      const fh = Number(fimParts[0]);
+      const fm = Number(fimParts[1]);
+      if (isNaN(ih) || isNaN(im) || isNaN(fh) || isNaN(fm)) continue;
+      const startSec = ih * 3600 + im * 60;
+      const endSec = fh * 3600 + fm * 60;
+      if (nowSec >= startSec && nowSec < endSec) {
+        return Object.assign({}, w, {
+          remainingSeconds: endSec - nowSec,
+          key: w.label + "|" + w.inicio + "|" + w.fim,
+        });
+      }
+    }
+    return null;
+  }
+
+  isUnidadeFechadaAgora() {
+    const hasEmergencia = (this.activeNotices || []).some(
+      (n) => Number(n.fixar_tela) === 1
+    );
+    if (hasEmergencia) return false;
+
+    const cfg = this.unidadeFechadaConfig;
+    if (!cfg || !cfg.ativo) return false;
+
+    const p = this.getSyncedWallParts();
+    if (cfg.domingo_fechado && p.weekday === 0) return true;
+    if (cfg.sabado_fechado && p.weekday === 6) return true;
+
+    const iniParts = String(cfg.inicio || "23:00").split(":");
+    const fimParts = String(cfg.fim || "05:30").split(":");
+    const ih = Number(iniParts[0]);
+    const im = Number(iniParts[1]);
+    const fh = Number(fimParts[0]);
+    const fm = Number(fimParts[1]);
+    if (isNaN(ih) || isNaN(im) || isNaN(fh) || isNaN(fm)) return false;
+
+    const nowMin = p.hour * 60 + p.minute;
+    const iniMin = ih * 60 + im;
+    const fimMin = fh * 60 + fm;
+    if (iniMin > fimMin) {
+      return nowMin >= iniMin || nowMin < fimMin;
+    }
+    return nowMin >= iniMin && nowMin < fimMin;
+  }
+
+  renderSleepScreen() {
+    this.cleanupCurrentTimer();
+    this.mediaElements = [];
+    const displayArea = document.getElementById("display-area");
+    if (!displayArea) return;
+    const cfg = this.unidadeFechadaConfig || {};
+    const p = this.getSyncedWallParts();
+    const pad = (n) => (n < 10 ? "0" + n : String(n));
+    displayArea.innerHTML =
+      '<div class="media-container active">' +
+      '<div class="sleep-mode-screen">' +
+      '<div class="sleep-mode-box">' +
+      '<div class="sleep-mode-icon"><i class="fas fa-moon"></i></div>' +
+      '<div class="sleep-mode-title">' +
+      this.escapeHtml(cfg.titulo || "SENAI UBERABA • UNIDADE EM REPOUSO") +
+      "</div>" +
+      '<div class="sleep-mode-clock">' +
+      pad(p.hour) +
+      ":" +
+      pad(p.minute) +
+      "</div>" +
+      '<div class="sleep-mode-msg">' +
+      this.escapeHtml(cfg.mensagem || "Retornamos no próximo turno.") +
+      "</div>" +
+      '<div class="sleep-mode-reopen">Retornamos às ' +
+      this.escapeHtml(cfg.fim || "05:30") +
+      "</div>" +
+      "</div></div></div>";
+  }
+
+  startIntervalWatcher() {
+    setInterval(() => {
+      const active = this.getActiveIntervalWindow();
+      const key = active ? active.key : "";
+      if (key !== this.lastIntervalKey) {
+        this.lastIntervalKey = key;
+        this.updateTickerWithNotices();
+        if (this.compiledQueue.length > 0) {
+          this.needsRebuild = true;
+        }
+      }
+      const closed = this.isUnidadeFechadaAgora();
+      if (closed) {
+        this.isSleepingMode = true;
+        const p = this.getSyncedWallParts();
+        const sleepKey = p.hour + ":" + p.minute;
+        if (sleepKey !== this.lastSleepCheckKey) {
+          this.lastSleepCheckKey = sleepKey;
+          this.renderSleepScreen();
+        }
+      } else if (this.isSleepingMode) {
+        this.isSleepingMode = false;
+        this.lastSleepCheckKey = "";
+        this.compileSlideshowQueue();
+      }
+    }, 15000);
+  }
+
+  startPollingCycles() {
+    this.syncLocalContent();
+    this.syncExternalContent();
+    setInterval(() => this.syncLocalContent(), 20 * 1000);
+    setInterval(() => this.syncExternalContent(), 10 * 60 * 1000);
+  }
+
+  async syncLocalContent() {
+    if (this.isSyncingLocal) return;
+    this.isSyncingLocal = true;
+    try {
+      const reqStart = this.getMonotonicMs();
+      let url = this.getLocalUrl(
+        `backend/api/tv/feed.php?_t=${Date.now()}&device=${encodeURIComponent(this.deviceInfo.id)}&device_name=${encodeURIComponent(this.deviceInfo.fallbackName)}&mode=normal`,
+      );
+      if (this.previousLocalHash) {
+        url += `&known_hash=${encodeURIComponent(this.previousLocalHash)}`;
+      }
+      const res = await fetch(url, {
+        cache: "no-store",
+        headers: { Pragma: "no-cache", "Cache-Control": "no-cache" },
+      });
+      if (!res.ok) {
+        let serverDetail = "";
+        try {
+          const errText = await res.text();
+          try {
+            const errJson = JSON.parse(errText);
+            serverDetail = errJson.error || errJson.message || errText;
+          } catch (_) {
+            serverDetail = errText.slice(0, 200);
+          }
+        } catch (_) {}
+        throw new Error(
+          `HTTP ${res.status}${serverDetail ? " - " + serverDetail : ""}`,
+        );
+      }
+
+      const data = await res.json();
+      this.syncClockFromServer(data, this.getMonotonicMs() - reqStart);
+
+      if (data.app_version) {
+        if (!this.currentAppVersion) this.currentAppVersion = data.app_version;
+        else if (this.currentAppVersion !== data.app_version) {
+          try {
+            const nextUrl = new URL(window.location.href);
+            nextUrl.searchParams.set("_v", data.app_version);
+            window.location.replace(nextUrl.toString());
+          } catch (e) {
+            window.location.reload();
+          }
+          return;
+        }
+      }
+      if (data.drops_version) {
+        if (!this.currentDropsVersion) {
+          this.currentDropsVersion = data.drops_version;
+        } else if (this.currentDropsVersion !== data.drops_version) {
+          this.currentDropsVersion = data.drops_version;
+          if (window.DropsEngineInstance) {
+            window.DropsEngineInstance.lastAiFetchTime = 0;
+            window.DropsEngineInstance.cachedAiDrops = [];
+            window.DropsEngineInstance.lastFetchTime = 0;
+            window.DropsEngineInstance.cachedDrops = [];
+          }
+          this.syncExternalContent(true);
+        }
+      }
+
+      if (data.unchanged) return;
+
+      const payloadForHash = {
+        midias: data.midias || [],
+        avisos: data.avisos || [],
+        salas_config: data.salas_config || {},
+        salas: data.salas || [],
+        aniversariantes_config: data.aniversariantes_config || {},
+        aniversariantes: data.aniversariantes || [],
+        cipa: data.cipa || {},
+        eventos: data.eventos || [],
+        intervalos_config: data.intervalos_config || {},
+        unidade_fechada_config: data.unidade_fechada_config || {},
+      };
+      const localHash = data.hash || JSON.stringify(payloadForHash);
+
+      this.localSlides = payloadForHash.midias;
+      this.activeNotices = payloadForHash.avisos;
+      this.roomsConfig = payloadForHash.salas_config;
+      this.roomsList = payloadForHash.salas;
+      this.turnoAtual = data.turno_atual || "";
+
+      this.birthdaysConfig = payloadForHash.aniversariantes_config;
+      this.birthdaysList = payloadForHash.aniversariantes;
+      this.cipaData = payloadForHash.cipa;
+      this.eventosList = payloadForHash.eventos;
+      this.intervalosConfig = payloadForHash.intervalos_config;
+      this.unidadeFechadaConfig = payloadForHash.unidade_fechada_config;
+      this.lastIntervalKey = this.getActiveIntervalWindow()?.key || "";
+      this.mesAtual = data.mes_atual || this.mesAtual;
+      this.diaAtual = data.dia_atual || this.diaAtual;
+
+      this.updateTickerWithNotices();
+
+      if (this.previousLocalHash === "") {
+        this.previousLocalHash = localHash;
+        this.compileSlideshowQueue();
+      } else if (localHash !== this.previousLocalHash) {
+        this.previousLocalHash = localHash;
+        if (this.compiledQueue.length === 0) {
+          this.needsRebuild = false;
+          this.compileSlideshowQueue();
+        } else {
+          this.needsRebuild = true;
+        }
+      }
+    } catch (error) {
+      console.warn("Erro ao sincronizar feed.php:", error.message);
+    } finally {
+      this.isSyncingLocal = false;
+    }
+  }
+
+  updateTickerWithNotices() {
+    const tickerEl = document.querySelector(".ticker");
+    if (!tickerEl) return;
+
+    const tickerNotices = this.activeNotices.filter(
+      (n) => Number(n.exibir_ticker) === 1,
+    );
+
+    const aniversariantesHoje = this.birthdaysList.filter((b) =>
+      this.isBirthdayToday(b),
+    );
+    const activeInterval =
+      this.intervalosConfig && Number(this.intervalosConfig.exibir_ticker) === 1
+        ? this.getActiveIntervalWindow()
+        : null;
+    const tickerEventos = (this.eventosList || []).filter(
+      (e) => Number(e.exibir_ticker) === 1,
+    );
+    const cipaTicker =
+      this.cipaData &&
+      this.cipaData.ativo &&
+      Number(this.cipaData.exibir_ticker) === 1
+        ? this.cipaData
+        : null;
+
+    const hash = JSON.stringify({
+      tickerNotices,
+      aniversariantesHoje,
+      weatherAlert: this.weatherAlertText,
+      intervalKey: activeInterval ? activeInterval.key : "",
+      tickerEventos,
+      cipaTicker,
+    });
+    if (hash === this.previousTickerHash) return;
+    this.previousTickerHash = hash;
+
+    const noticeItemsHtml = tickerNotices
+      .map(
+        (n) => `
+      <div class="ticker-item ticker-aviso">
+        <i class="fas fa-exclamation-triangle text-warning me-2"></i>
+        <strong>[${this.escapeHtml(n.titulo)}]</strong> ${this.escapeHtml(n.mensagem)}
+      </div>
+    `,
+      )
+      .join("");
+
+    const birthdayTickerHtml = aniversariantesHoje
+      .map(
+        (b) => `
+      <div class="ticker-item ticker-aviso">
+        <i class="fas fa-birthday-cake text-warning me-2"></i>
+        <strong>PARABÉNS HOJE!</strong> Desejamos muitas felicidades para <strong>${this.escapeHtml(b.nome)}</strong> (${this.escapeHtml(b.setor_cargo)})!
+      </div>
+    `,
+      )
+      .join("");
+
+    const intervalHtml = activeInterval
+      ? `<div class="ticker-item ticker-intervalo"><i class="fas fa-stopwatch me-2"></i><strong>${this.escapeHtml(activeInterval.label.toUpperCase())}:</strong> ${this.escapeHtml(activeInterval.mensagem)} Retorno às ${this.escapeHtml(activeInterval.fim)}.</div>`
+      : "";
+
+    const weatherHtml = this.weatherAlertText
+      ? `<div class="ticker-item ticker-clima"><i class="fas fa-cloud-showers-heavy me-2"></i><strong>CLIMA UBERABA:</strong> ${this.escapeHtml(this.weatherAlertText)}</div>`
+      : "";
+
+    const eventsHtml = tickerEventos
+      .map((ev) => {
+        const dr = Number(ev.dias_restantes);
+        const prefix =
+          dr === 0 ? "É HOJE" : dr === 1 ? "AMANHÃ" : `FALTAM ${dr} DIAS`;
+        const [y, m, d] = (ev.data_evento || "").split("-");
+        return `<div class="ticker-item ticker-evento"><i class="fas fa-calendar-check me-2"></i><strong>${prefix}:</strong> ${this.escapeHtml(ev.titulo)} (${d}/${m})</div>`;
+      })
+      .join("");
+
+    const cipaHtml = cipaTicker
+      ? `<div class="ticker-item ticker-cipa"><i class="fas fa-hard-hat me-2"></i><strong>CIPA SENAI:</strong> Estamos há <strong>${cipaTicker.dias_sem_acidentes} dias</strong> sem acidentes · EPIs: ${this.escapeHtml(cipaTicker.epi_semana)}</div>`
+      : "";
+
+    tickerEl.innerHTML =
+      intervalHtml +
+      noticeItemsHtml +
+      weatherHtml +
+      birthdayTickerHtml +
+      eventsHtml +
+      cipaHtml +
+      this.defaultTickerHtml;
+
+    this.refreshTicker(true);
+  }
+
+  async syncExternalContent(force = false) {
+    if (this.isUnidadeFechadaAgora()) return;
+    try {
+      if (window.DropsEngineInstance) {
+        const fetchedNews =
+          await window.DropsEngineInstance.fetchAndProcessDrops(force);
+        const newsHash = JSON.stringify(fetchedNews);
+        if (this.previousNewsHash === "") {
+          this.previousNewsHash = newsHash;
+          this.newsDrops = fetchedNews;
+          if (this.compiledQueue.length === 0) {
+            this.compileSlideshowQueue();
+          } else {
+            this.needsRebuild = true;
+          }
+        } else if (newsHash !== this.previousNewsHash) {
+          this.previousNewsHash = newsHash;
+          this.newsDrops = fetchedNews;
+          if (this.compiledQueue.length === 0) {
+            this.needsRebuild = false;
+            this.compileSlideshowQueue();
+          } else {
+            this.needsRebuild = true;
+          }
+        }
+      }
+    } catch (error) {
+      console.warn("Erro ao sincronizar notícias:", error.message);
+    }
+  }
+
+  buildSpecialSlides() {
+    const specials = [];
+
+    const activeInterval =
+      this.intervalosConfig && Number(this.intervalosConfig.exibir_slide) === 1
+        ? this.getActiveIntervalWindow()
+        : null;
+    if (activeInterval) {
+      specials.push({
+        type: "intervalo_turno",
+        janela: activeInterval,
+        display_time: Number(this.intervalosConfig.display_time || 10),
+      });
+    }
+
+    this.activeNotices.forEach((aviso) => {
+      specials.push({
+        type: "aviso_programado",
+        aviso,
+        display_time: Number(aviso.display_time || 12),
+      });
+    });
+
+    const cfg = this.roomsConfig || {};
+    const modo = cfg.modo || "lista";
+    const tempoSalas = Number(cfg.display_time || 14);
+    const tituloSalas = cfg.titulo_painel || "MAPA DE SALAS E LABORATÓRIOS";
+
+    if ((modo === "imagem" || modo === "ambos") && cfg.imagem_arquivo) {
+      specials.push({
+        type: "mapa_salas_imagem",
+        imageFile: cfg.imagem_arquivo,
+        imagemUrl: cfg.imagem_url || null,
+        titulo: tituloSalas,
+        display_time: tempoSalas,
+      });
+    }
+
+    if ((modo === "lista" || modo === "ambos") && this.roomsList.length > 0) {
+      const perPage = 6;
+      const totalPages = Math.ceil(this.roomsList.length / perPage);
+      for (let p = 0; p < totalPages; p++) {
+        specials.push({
+          type: "mapa_salas_lista",
+          titulo: tituloSalas,
+          rooms: this.roomsList.slice(p * perPage, (p + 1) * perPage),
+          page: p + 1,
+          totalPages,
+          display_time: tempoSalas,
+        });
+      }
+    }
+
+    if (this.birthdaysList.length > 0) {
+      const bCfg = this.birthdaysConfig || {};
+      const tempoAniv = Number(bCfg.display_time || 12);
+      const tituloAniv = bCfg.titulo || "ANIVERSARIANTES DO MÊS";
+
+      const aniversariantesHoje = this.birthdaysList.filter((b) =>
+        this.isBirthdayToday(b),
+      );
+      aniversariantesHoje.forEach((pessoa) => {
+        specials.push({
+          type: "aniversariante_dia",
+          pessoa,
+          display_time: tempoAniv,
+        });
+      });
+
+      const perPage = 6;
+      const totalPages = Math.ceil(this.birthdaysList.length / perPage);
+      for (let p = 0; p < totalPages; p++) {
+        specials.push({
+          type: "aniversariantes_mes",
+          titulo: tituloAniv,
+          mesAtual: this.mesAtual,
+          items: this.birthdaysList.slice(p * perPage, (p + 1) * perPage),
+          page: p + 1,
+          totalPages,
+          display_time: tempoAniv,
+        });
+      }
+    }
+
+    if (this.cipaData && this.cipaData.ativo) {
+      specials.push({
+        type: "cipa_seguranca",
+        cipa: this.cipaData,
+        display_time: Number(this.cipaData.display_time || 12),
+      });
+    }
+
+    const slideEventos = (this.eventosList || []).filter(
+      (e) => Number(e.exibir_slide) === 1,
+    );
+    if (slideEventos.length > 0) {
+      specials.push({
+        type: "calendario_eventos",
+        items: slideEventos.slice(0, 4),
+        display_time: Number(slideEventos[0].display_time || 10),
+      });
+    }
+
+    return specials;
+  }
+
+  compileSlideshowQueue() {
+    this.cleanupCurrentTimer();
+    this.compiledQueue = [];
+
+    if (this.isUnidadeFechadaAgora()) {
+      this.isSleepingMode = true;
+      this.renderSleepScreen();
+      return;
+    }
+    this.isSleepingMode = false;
+
+    const pinnedNotices = (this.activeNotices || []).filter(
+      (n) => Number(n.fixar_tela) === 1,
+    );
+    if (pinnedNotices.length > 0) {
+      pinnedNotices.forEach((aviso) => {
+        this.compiledQueue.push({
+          type: "aviso_programado",
+          aviso,
+          display_time: Number(aviso.display_time || 12),
+        });
+      });
+      this.currentIndex = 0;
+      this.renderMediaElements();
+      this.displayCurrentIndex();
+      return;
+    }
+
+    const specialSlides = this.buildSpecialSlides();
+
+    let specialIdx = 0;
+    let localIdx = 0;
+    let newsIdx = 0;
+
+    while (
+      specialIdx < specialSlides.length ||
+      localIdx < this.localSlides.length ||
+      newsIdx < this.newsDrops.length
+    ) {
+      if (specialIdx < specialSlides.length) {
+        this.compiledQueue.push(specialSlides[specialIdx++]);
+      }
+      for (let k = 0; k < 2 && localIdx < this.localSlides.length; k++) {
+        this.compiledQueue.push(this.localSlides[localIdx++]);
+      }
+      if (newsIdx < this.newsDrops.length) {
+        this.compiledQueue.push(this.newsDrops[newsIdx++]);
+      }
+    }
+
+    this.currentIndex = 0;
+    this.renderMediaElements();
+    if (this.compiledQueue.length > 0) {
+      this.displayCurrentIndex();
+    }
+  }
+
+  formatDateTimeBR(sqlDateTime) {
+    if (!sqlDateTime) return "";
+    const [d, t] = sqlDateTime.split(" ");
+    const [y, m, day] = d.split("-");
+    return `${day}/${m}/${y} ${t ? t.slice(0, 5) : ""}`;
+  }
+
+  formatWishBubble(rawLine) {
+    const clean = (rawLine || "").trim();
+    const sepIndex =
+      clean.lastIndexOf(" — ") !== -1
+        ? clean.lastIndexOf(" — ")
+        : clean.lastIndexOf(" - ");
+
+    if (sepIndex > 0) {
+      const quote = this.escapeHtml(clean.slice(0, sepIndex).trim());
+      const author = this.escapeHtml(clean.slice(sepIndex + 3).trim());
+      return `
+        <span class="bday-wish-text">“${quote}”</span>
+        <span class="bday-wish-author"><i class="fas fa-heart text-danger me-1"></i> ${author}</span>
+      `;
+    }
+
+    return `<span class="bday-wish-text">“${this.escapeHtml(clean)}”</span>`;
+  }
+
+  renderMediaElements() {
+    const displayArea = document.getElementById("display-area");
+    if (!displayArea) return;
+    displayArea.innerHTML = "";
+    this.mediaElements = [];
+
+    const meses = [
+      "",
+      "JANEIRO",
+      "FEVEREIRO",
+      "MARÇO",
+      "ABRIL",
+      "MAIO",
+      "JUNHO",
+      "JULHO",
+      "AGOSTO",
+      "SETEMBRO",
+      "OUTUBRO",
+      "NOVEMBRO",
+      "DEZEMBRO",
+    ];
+
+    const getIniciais = (nome) =>
+      (nome || "SN")
+        .trim()
+        .split(/\s+/)
+        .slice(0, 2)
+        .map((p) => (p[0] ? p[0].toUpperCase() : ""))
+        .join("");
+
+    this.compiledQueue.forEach((item, index) => {
+      const container = document.createElement("div");
+      container.className = "media-container";
+
+      let mediaElement;
+      let localFallback = this.getLocalUrl(
+        "assets/images/fallbacks/industria.jpg",
+      );
+      if (item.isInstagram) {
+        localFallback = this.getLocalUrl(
+          "assets/images/fallbacks/instagram.jpg",
+        );
+      } else if (item.category && item.category.includes("SENAI")) {
+        localFallback = this.getLocalUrl("assets/images/fallbacks/senai.jpg");
+      } else if (item.category && item.category.includes("FIEMG")) {
+        localFallback = this.getLocalUrl("assets/images/fallbacks/fiemg.jpg");
+      }
+
+      if (item.type === "aviso_programado") {
+        const a = item.aviso;
+        const prio = ["urgent", "warning", "info"].includes(a.prioridade)
+          ? a.prioridade
+          : "warning";
+        const badgeIcon =
+          prio === "urgent"
+            ? "fa-radiation"
+            : prio === "warning"
+              ? "fa-exclamation-triangle"
+              : "fa-info-circle";
+        const badgeLabel =
+          prio === "urgent"
+            ? "COMUNICADO URGENTE"
+            : prio === "warning"
+              ? "ATENÇÃO ALUNOS"
+              : "INFORMATIVO SENAI";
+
+        const card = document.createElement("div");
+        card.className = `notice-slide-card priority-${prio}`;
+        card.innerHTML = `
+          <div class="notice-hazard-strip"></div>
+          <div class="notice-slide-body">
+            <div class="notice-top-meta">
+              <span class="notice-badge-industrial"><i class="fas ${badgeIcon}"></i> ${badgeLabel}</span>
+              <span class="notice-tag-title">${this.escapeHtml(a.titulo)}</span>
+            </div>
+            <div class="notice-message-box">
+              <p class="notice-main-text">${this.escapeHtml(a.mensagem)}</p>
+            </div>
+          </div>
+          <div class="notice-slide-footer">
+            <span><i class="fas fa-industry me-2 text-info"></i>COMUNICAÇÃO OFICIAL SENAI</span>
+            <span><i class="far fa-clock me-2 text-warning"></i>VÁLIDO ATÉ ${this.formatDateTimeBR(a.fim_em)}</span>
+          </div>
+        `;
+        container.appendChild(card);
+        mediaElement = card;
+      } else if (item.type === "mapa_salas_lista") {
+        const statusTexts = {
+          normal: "EM AULA",
+          substituicao: "SUBSTITUIÇÃO",
+          alterada: "SALA ALTERADA",
+          livre: "DISPONÍVEL",
+        };
+        const card = document.createElement("div");
+        card.className = "rooms-slide-card";
+        card.innerHTML = `
+          <div class="rooms-slide-header">
+            <h2 class="rooms-slide-title"><i class="fas fa-door-open"></i> ${this.escapeHtml(item.titulo)}</h2>
+            <span class="rooms-page-badge">PAINEL ${item.page}/${item.totalPages}</span>
+          </div>
+          <div class="rooms-grid-board">
+            ${item.rooms
+              .map(
+                (r) => `
+              <div class="room-board-item status-${this.escapeHtml(r.status)}">
+                <div class="room-board-top">
+                  <span class="room-code-tag">${this.escapeHtml(r.sala)}</span>
+                  <span class="room-status-pill ${this.escapeHtml(r.status)}">${statusTexts[r.status] || "EM AULA"}</span>
+                </div>
+                <div class="room-course-name">${this.escapeHtml(r.curso)}</div>
+                <div class="room-bottom-meta">
+                  <span class="room-instructor-name"><i class="fas fa-user-tie me-2"></i>Instrutor: <strong>${this.escapeHtml(r.instrutor)}</strong></span>
+                  <span class="font-monospace text-info">${this.escapeHtml((r.turno || "").toUpperCase())}</span>
+                </div>
+              </div>
+            `,
+              )
+              .join("")}
+          </div>
+        `;
+        container.appendChild(card);
+        mediaElement = card;
+      } else if (item.type === "mapa_salas_imagem") {
+        mediaElement = document.createElement("img");
+        mediaElement.src = this.getLocalUrl(item.imagemUrl || `uploads/salas/${encodeURIComponent(item.imageFile)}`);
+        mediaElement.alt = item.titulo || "Mapa de Salas SENAI";
+        mediaElement.style.width = "100%";
+        mediaElement.style.height = "100%";
+        mediaElement.style.objectFit = "contain";
+        mediaElement.onerror = () => {
+          mediaElement.src = localFallback;
+        };
+        container.appendChild(mediaElement);
+      } else if (item.type === "aniversariante_dia") {
+        const p = item.pessoa || {};
+        const diaStr = String(p.dia || "").padStart(2, "0");
+        const mesNome = meses[Number(p.mes || this.mesAtual)] || "";
+        const iniciais = this.escapeHtml(getIniciais(p.nome));
+
+        const mediaHtml = p.foto
+          ? `<img src="${this.getLocalUrl(p.foto_url || `uploads/aniversariantes/${encodeURIComponent(p.foto)}`)}" alt="${this.escapeHtml(p.nome)}" class="bday-day-photo" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';"><div class="bday-day-initials" style="display:none;"><span>🎂</span><small>${iniciais}</small></div>`
+          : `<div class="bday-day-initials"><span>🎂</span><small>${iniciais}</small></div>`;
+
+        const rawMensagens = (p.mensagem || "")
+          .split(/\r?\n|\|/)
+          .map((line) => line.trim())
+          .filter(Boolean)
+          .slice(0, 4);
+
+        const frases =
+          rawMensagens.length > 0
+            ? rawMensagens
+            : [
+                "A família SENAI deseja um dia cheio de alegria, saúde, realizações e muito sucesso! — Alunos e Equipe SENAI",
+              ];
+
+        const wishesHtml = frases
+          .map(
+            (frase, idx) => `
+          <div class="bday-wish-bubble ${frases.length === 1 ? "single" : ""}">
+            <div class="bday-wish-icon"><i class="fas ${idx % 2 === 0 ? "fa-comment-dots" : "fa-gift"}"></i></div>
+            <div class="bday-wish-content">${this.formatWishBubble(frase)}</div>
+          </div>
+        `,
+          )
+          .join("");
+
+        const confettiPieces = Array.from({ length: 24 }, (_, idx) => {
+          const left = ((idx * 17) % 96) + 2;
+          const delay = ((idx % 8) * 0.45).toFixed(2);
+          const dur = (3.4 + (idx % 4) * 0.7).toFixed(2);
+          const colorIdx = idx % 5;
+          return `<span class="confetti-piece c-${colorIdx}" style="left:${left}%; animation-delay:${delay}s; animation-duration:${dur}s;"></span>`;
+        }).join("");
+
+        const card = document.createElement("div");
+        card.className = "birthday-day-slide";
+        card.innerHTML = `
+          <div class="confetti-layer" aria-hidden="true">${confettiPieces}</div>
+          <div class="bday-day-content">
+            <div class="bday-day-media-col">
+              <div class="bday-day-halo">
+                <div class="bday-day-photo-frame">
+                  ${mediaHtml}
+                </div>
+              </div>
+              <div class="bday-day-date-pill">
+                🎉 HOJE • ${diaStr} DE ${mesNome}
+              </div>
+            </div>
+
+            <div class="bday-day-text-col">
+              <div class="bday-day-kicker">
+                <span>✨</span> DIA DE COMEMORAÇÃO NO SENAI <span>🎈</span>
+              </div>
+              <h2 class="bday-day-headline">FELIZ ANIVERSÁRIO!</h2>
+              <div class="bday-day-name">${this.escapeHtml(p.nome)}</div>
+              <div class="bday-day-role">
+                <i class="fas fa-award me-2"></i>${this.escapeHtml(p.setor_cargo || "Equipe SENAI")}
+              </div>
+              <div class="bday-day-wishes-label">
+                <i class="fas fa-users me-2 text-warning"></i>MENSAGENS DE ALUNOS &amp; COLEGAS
+              </div>
+              <div class="bday-day-wishes-list ${frases.length > 2 ? "compact" : ""}">
+                ${wishesHtml}
+              </div>
+            </div>
+          </div>
+        `;
+        container.appendChild(card);
+        mediaElement = card;
+      } else if (item.type === "aniversariantes_mes") {
+        const card = document.createElement("div");
+        card.className = "birthdays-slide-card";
+        card.innerHTML = `
+          <div class="birthdays-slide-header">
+            <h2 class="birthdays-slide-title">
+              <i class="fas fa-birthday-cake"></i> ${this.escapeHtml(item.titulo)}
+            </h2>
+            <span class="birthdays-month-pill">
+              ${meses[Number(item.mesAtual)] || ""} • ${item.page}/${item.totalPages}
+            </span>
+          </div>
+          <div class="birthdays-grid-board">
+            ${item.items
+              .map((a) => {
+                const dia = String(a.dia).padStart(2, "0");
+                const mes = String(a.mes).padStart(2, "0");
+                const isToday = this.isBirthdayToday(a);
+                const iniciais = this.escapeHtml(getIniciais(a.nome));
+                const avatar = a.foto
+                  ? `<img src="${this.getLocalUrl(a.foto_url || `uploads/aniversariantes/${encodeURIComponent(a.foto)}`)}" alt="${this.escapeHtml(a.nome)}" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';"><span style="display:none;">${iniciais}</span>`
+                  : `<span>${iniciais}</span>`;
+
+                return `
+                  <div class="birthday-item-card ${isToday ? "is-today" : ""}">
+                    <div class="birthday-avatar">${avatar}</div>
+                    <div class="birthday-info">
+                      <div class="birthday-date-row">
+                        <span class="birthday-date-badge"><i class="far fa-calendar-alt me-1"></i>${dia}/${mes}</span>
+                        ${isToday ? '<span class="birthday-today-badge">🎂 HOJE!</span>' : ""}
+                      </div>
+                      <div class="birthday-name">${this.escapeHtml(a.nome)}</div>
+                      <div class="birthday-role">${this.escapeHtml(a.setor_cargo || "Equipe SENAI")}</div>
+                    </div>
+                  </div>
+                `;
+              })
+              .join("")}
+          </div>
+        `;
+        container.appendChild(card);
+        mediaElement = card;
+      } else if (item.type === "intervalo_turno") {
+        const j = item.janela || {};
+        const isTroca = j.tipo === "troca";
+        const card = document.createElement("div");
+        card.className = "interval-slide-card";
+        card.dataset.endTime = j.fim || "21:00";
+        const mins = Math.floor((j.remainingSeconds || 0) / 60);
+        const secs = (j.remainingSeconds || 0) % 60;
+        const mmss = `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+        card.innerHTML = `
+          <div class="interval-badge">
+            <i class="fas ${isTroca ? "fa-exchange-alt" : "fa-coffee"} me-2"></i>
+            ${isTroca ? "TROCA DE TURNO EM ANDAMENTO" : "INTERVALO EM ANDAMENTO"}
+          </div>
+          <h2 class="interval-title">${this.escapeHtml(j.label || "Intervalo")}</h2>
+          <div class="interval-timer-box" data-interval-countdown>${mmss}</div>
+          <div class="interval-return-text">
+            <i class="far fa-clock me-2"></i>Retorno / Início às ${this.escapeHtml(j.fim || "")}
+          </div>
+          <p class="interval-sub-msg">${this.escapeHtml(j.mensagem || "")}</p>
+        `;
+        container.appendChild(card);
+        mediaElement = card;
+      } else if (item.type === "cipa_seguranca") {
+        const c = item.cipa || {};
+        const card = document.createElement("div");
+        card.className = "cipa-slide-card";
+        card.innerHTML = `
+          <div class="rooms-slide-header" style="border-bottom-color: rgba(16,185,129,0.45);">
+            <h2 class="rooms-slide-title">
+              <i class="fas fa-hard-hat" style="color:#10b981;"></i> SEGURANÇA DO TRABALHO • CIPA SENAI
+            </h2>
+            <span class="rooms-page-badge" style="color:#34d399;border-color:rgba(16,185,129,0.45);background:rgba(16,185,129,0.14);">
+              META ZERO ACIDENTE
+            </span>
+          </div>
+          <div class="cipa-board-grid">
+            <div class="cipa-counter-col">
+              <div class="cipa-counter-kicker">ESTAMOS HÁ</div>
+              <div class="cipa-big-days">${String(c.dias_sem_acidentes ?? 0).padStart(3, "0")}</div>
+              <div class="cipa-counter-sub">DIAS SEM ACIDENTES<br>NOS LABORATÓRIOS</div>
+              <div class="cipa-record-pill">
+                <i class="fas fa-trophy me-2"></i>NOSSO RECORDE: ${c.recorde_dias ?? 0} DIAS
+              </div>
+            </div>
+            <div class="cipa-info-col">
+              <div class="cipa-info-box epi">
+                <div class="cipa-box-label"><i class="fas fa-shield-alt me-2"></i>EPIs OBRIGATÓRIOS DA SEMANA</div>
+                <div class="cipa-box-value">${this.escapeHtml(c.epi_semana || "")}</div>
+              </div>
+              <div class="cipa-info-box">
+                <div class="cipa-box-label"><i class="fas fa-clipboard-check me-2"></i>NORMA EM DESTAQUE</div>
+                <div class="cipa-box-value">${this.escapeHtml(c.nr_destaque || "")}</div>
+              </div>
+              <div class="cipa-info-box dica">
+                <div class="cipa-box-label"><i class="fas fa-lightbulb me-2"></i>DICA DE PREVENÇÃO</div>
+                <div class="cipa-box-value" style="font-size:clamp(.92rem,1.35vw,1.35rem);font-weight:600;">${this.escapeHtml(c.dica_seguranca || "")}</div>
+              </div>
+            </div>
+          </div>
+        `;
+        container.appendChild(card);
+        mediaElement = card;
+      } else if (item.type === "calendario_eventos") {
+        const card = document.createElement("div");
+        card.className = "events-slide-card";
+        card.innerHTML = `
+          <div class="rooms-slide-header" style="border-bottom-color: rgba(245,158,11,0.45);">
+            <h2 class="rooms-slide-title">
+              <i class="fas fa-calendar-alt"></i> CALENDÁRIO ACADÊMICO &amp; PRÓXIMOS EVENTOS
+            </h2>
+            <span class="rooms-page-badge" style="color:#fcd34d;border-color:rgba(245,158,11,0.45);background:rgba(245,158,11,0.16);">
+              CONTAGEM REGRESSIVA
+            </span>
+          </div>
+          <div class="events-grid-board">
+            ${(item.items || [])
+              .map((ev) => {
+                const dr = Number(ev.dias_restantes);
+                const [y, m, d] = (ev.data_evento || "").split("-");
+                const numTxt = dr === 0 ? "HOJE" : String(dr);
+                const lblTxt =
+                  dr === 0 ? "É O DIA!" : dr === 1 ? "DIA (AMANHÃ)" : "DIAS";
+                return `
+                <div class="event-board-item ${dr === 0 ? "is-today" : ""}">
+                  <div class="event-countdown-box">
+                    <div class="event-days-num">${numTxt}</div>
+                    <div class="event-days-label">${lblTxt}</div>
+                  </div>
+                  <div class="event-info-col">
+                    <div class="event-meta-row">
+                      <span class="event-date-pill">${d}/${m}/${y}</span>
+                      <span class="event-cat-pill">${this.escapeHtml(ev.categoria || "Evento")}</span>
+                    </div>
+                    <div class="event-title-text">${this.escapeHtml(ev.titulo || "")}</div>
+                    ${ev.descricao ? `<div class="event-desc-text">${this.escapeHtml(ev.descricao)}</div>` : ""}
+                  </div>
+                </div>
+              `;
+              })
+              .join("")}
+          </div>
+        `;
+        container.appendChild(card);
+        mediaElement = card;
+      } else if (item.type === "quiz_drop") {
+        const letras = ["A", "B", "C"];
+        const card = document.createElement("div");
+        card.className = "quiz-slide-card";
+        card.innerHTML = `
+          <div class="quiz-header-row">
+            <div class="drops-badge-row mb-0">
+              <span class="drops-main-tag"><i class="fas fa-brain me-2"></i> Quiz Técnico do Dia</span>
+              <span class="drops-category-tag">${this.escapeHtml(item.category || "SENAI")}</span>
+            </div>
+            <span class="quiz-status-pill" data-quiz-pill>⏳ Pense na resposta...</span>
+          </div>
+          <h2 class="quiz-question-text">${this.escapeHtml(item.question || "")}</h2>
+          <div class="quiz-options-grid">
+            ${(item.options || [])
+              .slice(0, 3)
+              .map((opt, idx) => {
+                const isCorrect =
+                  String(opt).trim().toLowerCase() ===
+                  String(item.correct_option || "")
+                    .trim()
+                    .toLowerCase();
+                return `
+                <div class="quiz-option-card ${isCorrect ? "is-correct" : "is-wrong"}">
+                  <span class="quiz-option-letter">${letras[idx]}</span>
+                  <span class="quiz-option-label">${this.escapeHtml(opt)}</span>
+                </div>
+              `;
+              })
+              .join("")}
+          </div>
+          <div class="quiz-explanation-box">
+            <i class="fas fa-check-circle me-2"></i><strong>Explicação Técnica:</strong> ${this.escapeHtml(item.explanation || "")}
+          </div>
+        `;
+        container.appendChild(card);
+        mediaElement = card;
+      } else if (item.type === "news_drop") {
+        const dropsCard = document.createElement("div");
+        dropsCard.className = `drops-card ${item.isInstagram ? "instagram-style" : ""}`;
+
+        const leftPane = document.createElement("div");
+        const hasVideo = item.isVideo || item.hasVideo;
+        const videoSrc = item.video ? this.getLocalUrl(item.video) : null;
+        let imageSrc = item.image
+          ? this.getLocalUrl(item.image)
+          : localFallback;
+        if (item.image && item.image.includes("wsrv.nl")) imageSrc = item.image;
+
+        if (hasVideo && videoSrc) {
+          leftPane.className = "drops-image-pane";
+          leftPane.innerHTML = `
+            <video class="drops-img" src="${videoSrc}" autoplay muted loop playsinline referrerpolicy="no-referrer" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';"></video>
+            <img src="${imageSrc}" alt="Notícia" class="drops-img fallback-image" style="display:none;" referrerpolicy="no-referrer" onerror="this.src='${localFallback}';">
+            <div class="drops-image-overlay"></div>
+          `;
+        } else {
+          leftPane.className = "drops-image-pane";
+          leftPane.innerHTML = `
+            <img src="${imageSrc}" alt="Notícia" class="drops-img" referrerpolicy="no-referrer" onerror="this.src='${localFallback}';">
+            <div class="drops-image-overlay"></div>
+          `;
+        }
+
+        const rightPane = document.createElement("div");
+        rightPane.className = "drops-info-pane";
+        const mainTagHtml = item.isInstagram
+          ? `<span class="drops-main-tag drops-instagram-badge"><i class="fab fa-instagram me-1"></i> Instagram</span>`
+          : `<span class="drops-main-tag"><i class="fas fa-bolt me-1 animate-pulse"></i> Drops da Indústria</span>`;
+
+        rightPane.innerHTML = `
+          <div class="drops-badge-row">
+            ${mainTagHtml}
+            <span class="drops-category-tag">${this.escapeHtml(item.category || "Geral")}</span>
+          </div>
+          <h2 class="drops-headline">${this.escapeHtml(item.title || "Notícia")}</h2>
+          <p class="drops-summary">${this.escapeHtml(item.summary || "Acesse o portal do SENAI para conferir os detalhes.")}</p>
+          <div class="drops-source-row">
+            <span class="drops-source-badge">${this.escapeHtml(item.source || "Portal")}</span>
+            <span><i class="far fa-calendar-alt me-1"></i> ${this.escapeHtml(item.pubDate || "Atualizado")}</span>
+          </div>
+        `;
+
+        dropsCard.appendChild(leftPane);
+        dropsCard.appendChild(rightPane);
+        container.appendChild(dropsCard);
+        mediaElement = dropsCard;
+      } else {
+        if (item.type === "image") {
+          mediaElement = document.createElement("img");
+          mediaElement.src = this.getLocalUrl(item.url || `uploads/photos/${encodeURIComponent(item.file)}`);
+          mediaElement.alt = `Campaign ${index}`;
+          mediaElement.style.width = "100%";
+          mediaElement.style.height = "100%";
+          mediaElement.style.objectFit = "contain";
+          mediaElement.onerror = () => {
+            mediaElement.src = localFallback;
+          };
+        } else {
+          mediaElement = document.createElement("video");
+          mediaElement.src = this.getLocalUrl(item.url || `uploads/videos/${encodeURIComponent(item.file)}`);
+          mediaElement.preload = "metadata";
+          mediaElement.style.width = "100%";
+          mediaElement.style.height = "100%";
+          mediaElement.style.objectFit = "contain";
+          mediaElement.playsInline = true;
+          mediaElement.setAttribute("playsinline", "");
+          mediaElement.setAttribute("webkit-playsinline", "");
+        }
+        container.appendChild(mediaElement);
+      }
+
+      displayArea.appendChild(container);
+
+      this.mediaElements.push({
+        container,
+        element: mediaElement,
+        type: item.type,
+        hasVideo: item.isVideo || item.hasVideo || false,
+        displayTime:
+          item.type === "news_drop"
+            ? 12 * 1000
+            : (item.display_time || 5) * 1000,
+      });
+    });
+  }
+
+  async displayCurrentIndex() {
+    this.cleanupCurrentTimer();
+    const currentMedia = this.mediaElements[this.currentIndex];
+    if (!currentMedia) return;
+
+    this.mediaElements.forEach((item, idx) => {
+      if (idx !== this.currentIndex) {
+        item.container.classList.remove("active");
+        if (item.type === "video") {
+          item.element.pause();
+          item.element.currentTime = 0;
+        } else if (item.type === "news_drop" && item.hasVideo) {
+          const v = item.element.querySelector("video");
+          if (v) {
+            v.pause();
+            v.currentTime = 0;
+          }
+        }
+      }
+    });
+
+    currentMedia.container.classList.add("active");
+
+    if (currentMedia.type !== "video") {
+      this.updateProgressBar(currentMedia.displayTime);
+      this.slideshowTimeout = setTimeout(
+        () => this.advanceSlideshow(),
+        currentMedia.displayTime,
+      );
+
+      if (currentMedia.type === "quiz_drop") {
+        const card = currentMedia.element;
+        const pill = card.querySelector("[data-quiz-pill]");
+        card.classList.remove("quiz-revealed");
+        if (pill) pill.textContent = "⏳ Pense na resposta...";
+        this.quizRevealTimeout = setTimeout(() => {
+          card.classList.add("quiz-revealed");
+          if (pill) pill.textContent = "✅ Resposta Revelada!";
+        }, 8000);
+      }
+
+      if (currentMedia.type === "intervalo_turno") {
+        const card = currentMedia.element;
+        const timerEl = card.querySelector("[data-interval-countdown]");
+        const updateTimer = () => {
+          const active = this.getActiveIntervalWindow();
+          if (!active || !timerEl) return;
+          const m = Math.floor(active.remainingSeconds / 60);
+          const s = active.remainingSeconds % 60;
+          timerEl.textContent = `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+        };
+        updateTimer();
+        this.intervalCountdownInterval = setInterval(updateTimer, 1000);
+      }
+
+      if (currentMedia.type === "news_drop" && currentMedia.hasVideo) {
+        const video = currentMedia.element.querySelector("video");
+        if (video) {
+          try {
+            video.currentTime = 0;
+            video.loop = true;
+            video.muted = false;
+            await video.play();
+          } catch (_) {
+            video.muted = true;
+            video.play().catch(() => {});
+          }
+        }
+      }
+    } else {
+      const video = currentMedia.element;
+      if (video) {
+        video.onerror = () => {
+          this.cleanupCurrentTimer();
+          const delay = this.compiledQueue.length <= 1 ? 15000 : 2000;
+          this.slideshowTimeout = setTimeout(() => this.advanceSlideshow(), delay);
+        };
+        try {
+          video.currentTime = 0;
+          video.muted = false;
+          await video.play();
+          this.updateProgressBarForVideo(video);
+        } catch (_) {
+          video.muted = true;
+          video.play().catch(() => this.advanceSlideshow());
+          this.updateProgressBarForVideo(video);
+        }
+        video.onended = () => this.advanceSlideshow();
+      } else {
+        this.updateProgressBar(5000);
+        this.slideshowTimeout = setTimeout(() => this.advanceSlideshow(), 5000);
+      }
+    }
+  }
+
+  advanceSlideshow() {
+    if (this.needsRebuild) {
+      this.needsRebuild = false;
+      this.compileSlideshowQueue();
+      return;
+    }
+    if (this.compiledQueue.length === 0) return;
+    this.currentIndex = (this.currentIndex + 1) % this.compiledQueue.length;
+    this.displayCurrentIndex();
+  }
+
+  updateProgressBar(duration) {
+    const progressBar = document.getElementById("slide-progress-bar");
+    if (!progressBar) return;
+    progressBar.style.transition = "none";
+    progressBar.style.width = "0%";
+    void progressBar.offsetHeight;
+    progressBar.style.transition = `width ${duration}ms linear`;
+    progressBar.style.width = "100%";
+  }
+
+  updateProgressBarForVideo(video) {
+    const progressBar = document.getElementById("slide-progress-bar");
+    if (!progressBar) return;
+    progressBar.style.transition = "none";
+    progressBar.style.width = "0%";
+    const onTimeUpdate = () => {
+      if (video.duration) {
+        const percent = (video.currentTime / video.duration) * 100;
+        progressBar.style.transition = "width 0.15s linear";
+        progressBar.style.width = `${percent}%`;
+      }
+    };
+    video.addEventListener("timeupdate", onTimeUpdate);
+    this.currentVideoListener = { video, listener: onTimeUpdate };
+  }
+
+  cleanupVideoListener() {
+    if (this.currentVideoListener) {
+      this.currentVideoListener.video.removeEventListener(
+        "timeupdate",
+        this.currentVideoListener.listener,
+      );
+      this.currentVideoListener = null;
+    }
+  }
+
+  setupGlobalInteractions() {
+    const unlockAudioOnly = () => {
+      window.globalUserHasInteracted = true;
+      this.unmuteAllVideos();
+    };
+    const unlockAllWithGesture = (e) => {
+      window.globalUserHasInteracted = true;
+      this.unmuteAllVideos();
+      if (!e || e.isTrusted !== false) {
+        this.tryEnterFullscreen(true);
+      }
+    };
+    document.addEventListener("touchstart", unlockAudioOnly, { passive: true });
+    document.addEventListener("touchend", unlockAllWithGesture, { passive: true });
+    document.addEventListener("click", unlockAllWithGesture);
+    document.addEventListener("keydown", unlockAllWithGesture);
+  }
+
+  unmuteAllVideos() {
+    this.mediaElements.forEach((item) => {
+      if (item.type === "video" && item.element) {
+        item.element.muted = false;
+        if (item.container.classList.contains("active") && item.element.paused) {
+          item.element.play().catch(() => {});
+        }
+      } else if (item.type === "news_drop" && item.hasVideo && item.element) {
+        const v = item.element.querySelector("video");
+        if (v) {
+          v.muted = false;
+          if (item.container.classList.contains("active") && v.paused) {
+            v.play().catch(() => {});
+          }
+        }
+      }
+    });
+  }
+
+  tryEnterFullscreen(fromUserGesture = false) {
+    try {
+      const activeFS =
+        document.fullscreenElement ||
+        document.webkitFullscreenElement ||
+        document.mozFullScreenElement ||
+        document.msFullscreenElement;
+      if (activeFS) {
+        this.isFullscreenActive = true;
+        return;
+      }
+
+      const hasActivation =
+        typeof navigator !== "undefined" &&
+        navigator.userActivation &&
+        typeof navigator.userActivation.isActive === "boolean"
+          ? navigator.userActivation.isActive
+          : fromUserGesture;
+
+      if (!hasActivation) return;
+
+      const docEl = document.documentElement;
+      const requestFS =
+        docEl.requestFullscreen ||
+        docEl.webkitRequestFullscreen ||
+        docEl.mozRequestFullScreen ||
+        docEl.msRequestFullscreen;
+
+      if (requestFS) {
+        const res = requestFS.call(docEl);
+        if (res && typeof res.then === "function") {
+          res
+            .then(() => {
+              this.isFullscreenActive = true;
+              window.globalUserHasInteracted = true;
+              this.unmuteAllVideos();
+            })
+            .catch(() => {});
+        }
+      }
+    } catch (_) {}
+  }
+
+  setupTvFullscreenMode() {
+    const overlay = document.getElementById("tv-activation-overlay");
+    if (overlay) {
+      overlay.remove();
+    }
+
+    this.tryEnterFullscreen(false);
+
+    const handleFSChange = () => {
+      const activeFS =
+        document.fullscreenElement ||
+        document.webkitFullscreenElement ||
+        document.mozFullScreenElement ||
+        document.msFullscreenElement;
+      this.isFullscreenActive = Boolean(activeFS);
+    };
+
+    document.addEventListener("fullscreenchange", handleFSChange);
+    document.addEventListener("webkitfullscreenchange", handleFSChange);
+    document.addEventListener("mozfullscreenchange", handleFSChange);
+    document.addEventListener("MSFullscreenChange", handleFSChange);
+  }
+
+  cleanupCurrentTimer() {
+    if (this.slideshowTimeout) clearTimeout(this.slideshowTimeout);
+    if (this.quizRevealTimeout) {
+      clearTimeout(this.quizRevealTimeout);
+      this.quizRevealTimeout = null;
+    }
+    if (this.intervalCountdownInterval) {
+      clearInterval(this.intervalCountdownInterval);
+      this.intervalCountdownInterval = null;
+    }
+    this.cleanupVideoListener();
+  }
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  new MediaViewer();
+});

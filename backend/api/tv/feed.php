@@ -287,6 +287,89 @@ $dropsCacheFiles = [
         'mensagem' => $unidadeFechadaRow['mensagem'] ?? 'Atividades encerradas no momento.',
     ];
 
+    // Helper local para resolver foto da pasta pessoas
+    $resolvePessoaList = static function (array $rows): array {
+        foreach ($rows as &$row) {
+            $fotoVal = $row['foto'] ?? null;
+            $fotoUrl = null;
+            if (!empty($fotoVal)) {
+                $resMedia = senaiResolveMedia('pessoas', $fotoVal, false);
+                if ($resMedia['exists']) {
+                    $fotoUrl = $resMedia['url'];
+                } else {
+                    $fotoVal = null;
+                }
+            }
+            $row['id'] = (int)$row['id'];
+            $row['display_time'] = (int)($row['display_time'] ?: 12);
+            $row['foto'] = $fotoVal;
+            $row['foto_url'] = $fotoUrl;
+        }
+        unset($row);
+        return $rows;
+    };
+
+    $funcionariosDestaque = $resolvePessoaList($pdo->query("
+        SELECT id, nome, cargo_setor, categoria, titulo_inovacao, o_que_foi_feito,
+               como_funciona, impacto, periodo, foto, display_time
+        FROM funcionarios_destaque
+        WHERE ativo = 1
+        ORDER BY id DESC
+        LIMIT 8
+    ")->fetchAll());
+
+    $conhecaColaboradores = $resolvePessoaList($pdo->query("
+        SELECT id, nome, cargo_area, especialidade, aniversario, tempo_senai, clube_coracao,
+               hobby, gostos, curiosidade, frase_alunos, foto, display_time
+        FROM conheca_colaboradores
+        WHERE ativo = 1
+        ORDER BY id DESC
+        LIMIT 12
+    ")->fetchAll());
+
+    $projetosAlunos = $resolvePessoaList($pdo->query("
+        SELECT id, titulo, curso_turma, equipe, evento, problema_resolve, foto, display_time
+        FROM projetos_alunos
+        WHERE ativo = 1
+        ORDER BY id DESC
+        LIMIT 8
+    ")->fetchAll());
+
+    $vagasStmt = $pdo->prepare("
+        SELECT id, titulo_vaga, empresa, tipo, curso_area, requisitos, contato, validade, foto, display_time
+        FROM mural_vagas
+        WHERE ativo = 1 AND (validade IS NULL OR validade >= ?)
+        ORDER BY id DESC
+        LIMIT 12
+    ");
+    $vagasStmt->execute([$todayStr]);
+    $muralVagas = $resolvePessoaList($vagasStmt->fetchAll());
+
+    $desafio5s = $resolvePessoaList($pdo->query("
+        SELECT id, local_oficina, pontuacao, selo, semana_ref, observacao, foto, display_time
+        FROM desafio_5s
+        WHERE ativo = 1
+        ORDER BY pontuacao DESC, id DESC
+        LIMIT 8
+    ")->fetchAll());
+    foreach ($desafio5s as &$d5) {
+        $d5['pontuacao'] = (int)$d5['pontuacao'];
+    }
+    unset($d5);
+
+    $palavrasTecnicas = $pdo->query("
+        SELECT id, termo, categoria, definicao, exemplo, display_time
+        FROM palavras_tecnicas
+        WHERE ativo = 1
+        ORDER BY id DESC
+        LIMIT 12
+    ")->fetchAll();
+    foreach ($palavrasTecnicas as &$pt) {
+        $pt['id'] = (int)$pt['id'];
+        $pt['display_time'] = (int)($pt['display_time'] ?: 11);
+    }
+    unset($pt);
+
     $modoEmergencia = false;
     foreach ($avisos as $av) {
         if (!empty($av['fixar_tela'])) {
@@ -310,6 +393,12 @@ $dropsCacheFiles = [
         'cipa' => $cipaPayload,
         'eventos' => $eventos,
         'intervalos_config' => $intervalosPayload,
+        'funcionarios_destaque' => $funcionariosDestaque,
+        'conheca_colaboradores' => $conhecaColaboradores,
+        'projetos_alunos' => $projetosAlunos,
+        'mural_vagas' => $muralVagas,
+        'desafio_5s' => $desafio5s,
+        'palavras_tecnicas' => $palavrasTecnicas,
     ];
 
     $hash = md5(json_encode($corePayload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));

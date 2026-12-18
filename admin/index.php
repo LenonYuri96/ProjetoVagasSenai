@@ -194,7 +194,7 @@ function getFileVersion($file)
                         <span class="sidebar-sector-code">S-02</span>
                     </button>
                     <button type="button" class="nav-link border-0 bg-transparent text-start w-100" data-sector-target="aniversariantes">
-                        <span><i class="fas fa-birthday-cake me-2 text-warning"></i> Aniversariantes</span>
+                        <span><i class="fas fa-users me-2 text-warning"></i> Pessoas &amp; Destaques</span>
                         <span class="sidebar-sector-code">S-03</span>
                     </button>
                     <button type="button" class="nav-link border-0 bg-transparent text-start w-100" data-sector-target="midias">
@@ -284,8 +284,8 @@ function getFileVersion($file)
                         <div class="sector-tab-icon"><i class="fas fa-birthday-cake"></i></div>
                         <div class="sector-tab-meta">
                             <span class="sector-tab-kicker">Setor 03 · RH / Pessoas</span>
-                            <span class="sector-tab-title">Aniversariantes</span>
-                            <span class="sector-tab-sub">Filtro automático mensal</span>
+                            <span class="sector-tab-title">Pessoas &amp; Destaques</span>
+                            <span class="sector-tab-sub">Aniversários, Inovação &amp; Perfil</span>
                         </div>
                     </button>
 
@@ -777,6 +777,257 @@ Feliz aniversário! Que seu novo ciclo seja incrível! — Equipe Pedagógica"><
                             </div>
                         </div>
                     </section>
+                    <!-- ========================================================= -->
+                    <!-- FUNCIONÁRIO DESTAQUE (INOVAÇÃO & PROJETOS)                -->
+                    <!-- ========================================================= -->
+                    <section id="sec-funcionario-destaque" class="card industrial-card accent-cyan mb-4">
+                        <div class="industrial-card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                            <h5 class="industrial-section-title mb-0">
+                                <i class="fas fa-award me-2 text-primary"></i>Funcionário Destaque (Inovação &amp; Projetos)
+                            </h5>
+                            <span class="badge bg-primary font-monospace">DESTAQUE NA TV</span>
+                        </div>
+                        <div class="card-body p-4">
+                            <div class="sector-guide-box">
+                                <i class="fas fa-lightbulb text-primary me-2"></i>
+                                <strong>Como usar:</strong> Reconheça colaboradores que criaram melhorias ou inovações. Preencha nome, foto, selo, o que foi feito, como funciona e o impacto.
+                            </div>
+
+                            <div id="destaque-feedback" class="alert d-none" role="alert" aria-live="assertive"></div>
+
+                            <form id="destaque-form" class="row g-2 mb-4">
+                                <input type="hidden" id="dest-edit-id" value="">
+                                <div class="col-md-4">
+                                    <label for="dest-nome" class="form-label">Nome do Colaborador</label>
+                                    <input type="text" id="dest-nome" class="form-control" placeholder="Ex: Carlos Eduardo" required>
+                                </div>
+                                <div class="col-md-4">
+                                    <label for="dest-cargo" class="form-label">Cargo / Setor</label>
+                                    <input type="text" id="dest-cargo" class="form-control" placeholder="Ex: Instrutor de Automação">
+                                </div>
+                                <div class="col-md-4">
+                                    <label for="dest-categoria" class="form-label">Selo / Categoria</label>
+                                    <select id="dest-categoria" class="form-select">
+                                        <option value="Inovação Tecnológica">Inovação Tecnológica</option>
+                                        <option value="Melhoria Contínua (Kaizen)">Melhoria Contínua (Kaizen)</option>
+                                        <option value="Segurança & CIPA">Segurança &amp; CIPA</option>
+                                        <option value="Sustentabilidade">Sustentabilidade</option>
+                                        <option value="Atendimento Exemplar">Atendimento Exemplar</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-5">
+                                    <label for="dest-titulo" class="form-label">Inovação / Projeto Criado</label>
+                                    <input type="text" id="dest-titulo" class="form-control" placeholder="Ex: Painel Didático IoT com Monitoramento Wi-Fi" required>
+                                </div>
+                                <div class="col-md-3">
+                                    <label for="dest-periodo" class="form-label">Período do Destaque</label>
+                                    <input type="text" id="dest-periodo" class="form-control" placeholder="Ex: Dezembro/2026 ou Semana 51">
+                                </div>
+                                <div class="col-md-2">
+                                    <label for="dest-tempo" class="form-label">Slide (s)</label>
+                                    <input type="number" id="dest-tempo" class="form-control" value="15" min="6" max="60">
+                                </div>
+                                <div class="col-md-2">
+                                    <label for="dest-foto" class="form-label">Foto</label>
+                                    <input type="file" id="dest-foto" class="form-control" accept="image/png,image/jpeg,image/webp,image/gif">
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="dest-feito" class="form-label">O que foi feito?</label>
+                                    <textarea id="dest-feito" rows="2" class="form-control" placeholder="Ex: Criou uma bancada didática reaproveitando sensores e CLPs do laboratório..." required></textarea>
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="dest-funciona" class="form-label">Como funciona?</label>
+                                    <textarea id="dest-funciona" rows="2" class="form-control" placeholder="Ex: Os dados do CLP vão para um painel web onde os alunos analisam falhas em tempo real..." required></textarea>
+                                </div>
+                                <div class="col-md-8">
+                                    <label for="dest-impacto" class="form-label">Impacto / Resultado</label>
+                                    <input type="text" id="dest-impacto" class="form-control" placeholder="Ex: Reduziu em 40% o tempo de preparo da bancada">
+                                </div>
+                                <div class="col-md-4 d-flex align-items-end gap-2">
+                                    <button type="submit" class="btn btn-primary fw-bold flex-grow-1">
+                                        <i class="fas fa-star me-1"></i>Salvar Destaque
+                                    </button>
+                                    <button type="button" id="btn-dest-limpar" class="btn btn-outline-secondary">Limpar</button>
+                                </div>
+                            </form>
+
+                            <div class="table-responsive border rounded">
+                                <table class="table table-hover align-middle mb-0 small">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th>Colaborador</th>
+                                            <th>Inovação / Período</th>
+                                            <th>Selo</th>
+                                            <th>Status</th>
+                                            <th class="text-end">Ações</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="destaque-table-body"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- ========================================================= -->
+                    <!-- CONHEÇA O INSTRUTOR / FUNCIONÁRIO                         -->
+                    <!-- ========================================================= -->
+                    <section id="sec-conheca-instrutor" class="card industrial-card accent-green mb-4">
+                        <div class="industrial-card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                            <h5 class="industrial-section-title mb-0">
+                                <i class="fas fa-id-card me-2 text-success"></i>Conheça o Instrutor &amp; Funcionário
+                            </h5>
+                            <span class="badge bg-success font-monospace">PERFIL DA EQUIPE NA TV</span>
+                        </div>
+                        <div class="card-body p-4">
+                            <div class="sector-guide-box">
+                                <i class="fas fa-smile-beam text-success me-2"></i>
+                                <strong>Como usar:</strong> Mostre quem faz o SENAI acontecer! Cadastre foto, aniversário, clube do coração, tempo de casa, hobbies, gostos, curiosidade e um recado aos alunos.
+                            </div>
+
+                            <div id="conheca-feedback" class="alert d-none" role="alert" aria-live="assertive"></div>
+
+                            <form id="conheca-form" class="row g-2 mb-4">
+                                <input type="hidden" id="conheca-edit-id" value="">
+                                <div class="col-md-4">
+                                    <label for="conheca-nome" class="form-label">Nome</label>
+                                    <input type="text" id="conheca-nome" class="form-control" placeholder="Ex: Prof. Lenon Yuri" required>
+                                </div>
+                                <div class="col-md-4">
+                                    <label for="conheca-cargo" class="form-label">Cargo / Área</label>
+                                    <input type="text" id="conheca-cargo" class="form-control" placeholder="Ex: Instrutor de TI" required>
+                                </div>
+                                <div class="col-md-4">
+                                    <label for="conheca-especialidade" class="form-label">Área / Especialidade</label>
+                                    <input type="text" id="conheca-especialidade" class="form-control" placeholder="Ex: Mecatrônica • CLP e Robótica">
+                                </div>
+                                <div class="col-md-2">
+                                    <label for="conheca-aniv" class="form-label">Aniversário</label>
+                                    <input type="text" id="conheca-aniv" class="form-control" placeholder="Ex: 14/05">
+                                </div>
+                                <div class="col-md-3">
+                                    <label for="conheca-tempo-senai" class="form-label">Tempo de SENAI</label>
+                                    <input type="text" id="conheca-tempo-senai" class="form-control" placeholder="Ex: No SENAI há 7 anos">
+                                </div>
+                                <div class="col-md-3">
+                                    <label for="conheca-clube" class="form-label">Clube do Coração</label>
+                                    <input type="text" id="conheca-clube" class="form-control" placeholder="Ex: Cruzeiro / Atlético / Flamengo">
+                                </div>
+                                <div class="col-md-4">
+                                    <label for="conheca-hobby" class="form-label">Hobby Fora do Trabalho</label>
+                                    <input type="text" id="conheca-hobby" class="form-control" placeholder="Ex: Pescaria, ciclismo, café especial">
+                                </div>
+                                <div class="col-md-4">
+                                    <label for="conheca-gostos" class="form-label">Gostos (Música / Filme / Comida)</label>
+                                    <input type="text" id="conheca-gostos" class="form-control" placeholder="Ex: Rock clássico • Churrasco • Interestelar">
+                                </div>
+                                <div class="col-md-4">
+                                    <label for="conheca-curiosidade" class="form-label">Curiosidade ("Você sabia?")</label>
+                                    <input type="text" id="conheca-curiosidade" class="form-control" placeholder="Ex: Trabalhou 10 anos na indústria automotiva">
+                                </div>
+                                <div class="col-md-4">
+                                    <label for="conheca-frase" class="form-label">Conselho / Frase para os Alunos</label>
+                                    <input type="text" id="conheca-frase" class="form-control" placeholder="Ex: A prática transforma teoria em profissão!">
+                                </div>
+                                <div class="col-md-2">
+                                    <label for="conheca-slide-tempo" class="form-label">Slide (s)</label>
+                                    <input type="number" id="conheca-slide-tempo" class="form-control" value="13" min="6" max="60">
+                                </div>
+                                <div class="col-md-4">
+                                    <label for="conheca-foto" class="form-label">Foto</label>
+                                    <input type="file" id="conheca-foto" class="form-control" accept="image/png,image/jpeg,image/webp,image/gif">
+                                </div>
+                                <div class="col-md-6 d-flex align-items-end gap-2">
+                                    <button type="submit" class="btn btn-success fw-bold flex-grow-1">
+                                        <i class="fas fa-user-check me-1"></i>Salvar Perfil "Conheça"
+                                    </button>
+                                    <button type="button" id="btn-conheca-limpar" class="btn btn-outline-secondary">Limpar</button>
+                                </div>
+                            </form>
+
+                            <div class="table-responsive border rounded">
+                                <table class="table table-hover align-middle mb-0 small">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th>Pessoa</th>
+                                            <th>Área / Aniversário</th>
+                                            <th>Clube &amp; Hobby</th>
+                                            <th>Status</th>
+                                            <th class="text-end">Ações</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="conheca-table-body"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- ========================================================= -->
+                    <!-- PROJETO DE ALUNOS EM DESTAQUE (MUNDO SENAI / TCC)         -->
+                    <!-- ========================================================= -->
+                    <section id="sec-projetos-alunos" class="card industrial-card accent-amber mb-4">
+                        <div class="industrial-card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                            <h5 class="industrial-section-title mb-0">
+                                <i class="fas fa-graduation-cap me-2 text-warning"></i>Projeto de Alunos em Destaque (Mundo SENAI / TCC / Grand Prix)
+                            </h5>
+                            <span class="badge bg-dark text-warning font-monospace">TALENTOS DA UNIDADE</span>
+                        </div>
+                        <div class="card-body p-4">
+                            <div id="projeto-feedback" class="alert d-none" role="alert" aria-live="assertive"></div>
+
+                            <form id="projeto-form" class="row g-2 mb-4">
+                                <input type="hidden" id="proj-edit-id" value="">
+                                <div class="col-md-4">
+                                    <label for="proj-titulo" class="form-label">Nome do Protótipo / Projeto</label>
+                                    <input type="text" id="proj-titulo" class="form-control" placeholder="Ex: Braço Robótico Classificador" required>
+                                </div>
+                                <div class="col-md-4">
+                                    <label for="proj-curso" class="form-label">Curso / Turma</label>
+                                    <input type="text" id="proj-curso" class="form-control" placeholder="Ex: Técnico em Mecatrônica • Noite" required>
+                                </div>
+                                <div class="col-md-4">
+                                    <label for="proj-evento" class="form-label">Evento / Edição</label>
+                                    <input type="text" id="proj-evento" class="form-control" value="Mundo SENAI / TCC" placeholder="Ex: Grand Prix SENAI">
+                                </div>
+                                <div class="col-md-5">
+                                    <label for="proj-equipe" class="form-label">Alunos / Equipe</label>
+                                    <input type="text" id="proj-equipe" class="form-control" placeholder="Ex: Ana, Lucas, Pedro e Mariana" required>
+                                </div>
+                                <div class="col-md-5">
+                                    <label for="proj-foto" class="form-label">Foto da Equipe ou Protótipo</label>
+                                    <input type="file" id="proj-foto" class="form-control" accept="image/png,image/jpeg,image/webp,image/gif">
+                                </div>
+                                <div class="col-md-2">
+                                    <label for="proj-tempo" class="form-label">Slide (s)</label>
+                                    <input type="number" id="proj-tempo" class="form-control" value="14" min="6" max="60">
+                                </div>
+                                <div class="col-md-8">
+                                    <label for="proj-problema" class="form-label">Qual problema o projeto resolve?</label>
+                                    <textarea id="proj-problema" rows="2" class="form-control" placeholder="Ex: Separa peças por cor e tamanho automaticamente usando visão computacional, reduzindo falhas manuais..." required></textarea>
+                                </div>
+                                <div class="col-md-4 d-flex align-items-end gap-2">
+                                    <button type="submit" class="btn btn-warning fw-bold flex-grow-1">
+                                        <i class="fas fa-rocket me-1"></i>Salvar Projeto
+                                    </button>
+                                    <button type="button" id="btn-proj-limpar" class="btn btn-outline-secondary">Limpar</button>
+                                </div>
+                            </form>
+
+                            <div class="table-responsive border rounded">
+                                <table class="table table-hover align-middle mb-0 small">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th>Projeto</th>
+                                            <th>Curso / Equipe</th>
+                                            <th>Evento</th>
+                                            <th>Status</th>
+                                            <th class="text-end">Ações</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="projeto-table-body"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </section>
                 </div>
 
                 <!-- ========================================================= -->
@@ -1144,6 +1395,218 @@ Feliz aniversário! Que seu novo ciclo seja incrível! — Equipe Pedagógica"><
                                     </button>
                                 </div>
                             </form>
+                        </div>
+                    </section>
+                    <!-- ========================================================= -->
+                    <!-- MURAL DE VAGAS & ESTÁGIOS (PARCERIAS REGIONAIS)           -->
+                    <!-- ========================================================= -->
+                    <section id="sec-mural-vagas" class="card industrial-card accent-cyan mb-4">
+                        <div class="industrial-card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                            <h5 class="industrial-section-title mb-0">
+                                <i class="fas fa-briefcase me-2 text-primary"></i>Mural de Vagas &amp; Estágios (Parcerias Regionais)
+                            </h5>
+                            <span class="badge bg-primary font-monospace">CARREIRAS SENAI</span>
+                        </div>
+                        <div class="card-body p-4">
+                            <div id="vaga-feedback" class="alert d-none" role="alert" aria-live="assertive"></div>
+
+                            <form id="vaga-form" class="row g-2 mb-4">
+                                <input type="hidden" id="vaga-edit-id" value="">
+                                <div class="col-md-4">
+                                    <label for="vaga-titulo" class="form-label">Título da Vaga</label>
+                                    <input type="text" id="vaga-titulo" class="form-control" placeholder="Ex: Estágio em Eletrotécnica" required>
+                                </div>
+                                <div class="col-md-4">
+                                    <label for="vaga-empresa" class="form-label">Empresa Parceira</label>
+                                    <input type="text" id="vaga-empresa" class="form-control" placeholder="Ex: Indústria Vale do Rio Grande" required>
+                                </div>
+                                <div class="col-md-4">
+                                    <label for="vaga-tipo" class="form-label">Modalidade</label>
+                                    <select id="vaga-tipo" class="form-select">
+                                        <option value="Estágio">Estágio Técnico</option>
+                                        <option value="Jovem Aprendiz">Jovem Aprendiz</option>
+                                        <option value="Efetivo (CLT)">Efetivo (CLT)</option>
+                                        <option value="Trainee">Trainee</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-4">
+                                    <label for="vaga-curso" class="form-label">Curso / Área Desejada</label>
+                                    <input type="text" id="vaga-curso" class="form-control" placeholder="Ex: Eletrotécnica, Automação ou Mecânica">
+                                </div>
+                                <div class="col-md-4">
+                                    <label for="vaga-contato" class="form-label">Como se candidatar (E-mail / Link / WhatsApp)</label>
+                                    <input type="text" id="vaga-contato" class="form-control" placeholder="Ex: Enviar currículo para rh@empresa.com.br" required>
+                                </div>
+                                <div class="col-md-2">
+                                    <label for="vaga-validade" class="form-label">Válida até</label>
+                                    <input type="date" id="vaga-validade" class="form-control">
+                                </div>
+                                <div class="col-md-2">
+                                    <label for="vaga-tempo" class="form-label">Slide (s)</label>
+                                    <input type="number" id="vaga-tempo" class="form-control" value="14" min="6" max="60">
+                                </div>
+                                <div class="col-md-5">
+                                    <label for="vaga-requisitos" class="form-label">Requisitos / Diferenciais</label>
+                                    <input type="text" id="vaga-requisitos" class="form-control" placeholder="Ex: Cursando 2º módulo, disponibilidade manhã/tarde">
+                                </div>
+                                <div class="col-md-3">
+                                    <label for="vaga-foto" class="form-label">Logo / Imagem (Opcional)</label>
+                                    <input type="file" id="vaga-foto" class="form-control" accept="image/png,image/jpeg,image/webp">
+                                </div>
+                                <div class="col-md-4 d-flex align-items-end gap-2">
+                                    <button type="submit" class="btn btn-primary fw-bold flex-grow-1">
+                                        <i class="fas fa-plus-circle me-1"></i>Salvar Vaga
+                                    </button>
+                                    <button type="button" id="btn-vaga-limpar" class="btn btn-outline-secondary">Limpar</button>
+                                </div>
+                            </form>
+
+                            <div class="table-responsive border rounded">
+                                <table class="table table-hover align-middle mb-0 small">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th>Vaga / Empresa</th>
+                                            <th>Modalidade / Área</th>
+                                            <th>Validade</th>
+                                            <th>Status</th>
+                                            <th class="text-end">Ações</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="vaga-table-body"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- ========================================================= -->
+                    <!-- DESAFIO 5S DAS OFICINAS E LABORATÓRIOS                    -->
+                    <!-- ========================================================= -->
+                    <section id="sec-desafio-5s" class="card industrial-card accent-green mb-4">
+                        <div class="industrial-card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                            <h5 class="industrial-section-title mb-0">
+                                <i class="fas fa-broom me-2 text-success"></i>Desafio 5S das Oficinas e Laboratórios
+                            </h5>
+                            <span class="badge bg-success font-monospace">PADRÃO OURO 5S</span>
+                        </div>
+                        <div class="card-body p-4">
+                            <div id="5s-feedback" class="alert d-none" role="alert" aria-live="assertive"></div>
+
+                            <form id="5s-form" class="row g-2 mb-4">
+                                <input type="hidden" id="5s-edit-id" value="">
+                                <div class="col-md-4">
+                                    <label for="5s-local" class="form-label">Oficina / Laboratório</label>
+                                    <input type="text" id="5s-local" class="form-control" placeholder="Ex: Oficina de Usinagem CNC" required>
+                                </div>
+                                <div class="col-md-2">
+                                    <label for="5s-pontuacao" class="form-label">Nota (0-100)</label>
+                                    <input type="number" id="5s-pontuacao" class="form-control" value="100" min="0" max="100" required>
+                                </div>
+                                <div class="col-md-3">
+                                    <label for="5s-selo" class="form-label">Selo Conquistado</label>
+                                    <select id="5s-selo" class="form-select">
+                                        <option value="Padrão Ouro 5S">🏆 Padrão Ouro 5S</option>
+                                        <option value="Destaque Prata 5S">🥈 Destaque Prata 5S</option>
+                                        <option value="Evolução 5S">📈 Evolução 5S</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-3">
+                                    <label for="5s-semana" class="form-label">Semana / Referência</label>
+                                    <input type="text" id="5s-semana" class="form-control" value="Semana Atual" placeholder="Ex: Semana 14 - Dezembro">
+                                </div>
+                                <div class="col-md-5">
+                                    <label for="5s-obs" class="form-label">Destaque / Ponto Forte</label>
+                                    <input type="text" id="5s-obs" class="form-control" placeholder="Ex: Bancadas limpas, ferramentas identificadas e EPIs organizados">
+                                </div>
+                                <div class="col-md-2">
+                                    <label for="5s-tempo" class="form-label">Slide (s)</label>
+                                    <input type="number" id="5s-tempo" class="form-control" value="12" min="6" max="60">
+                                </div>
+                                <div class="col-md-2">
+                                    <label for="5s-foto" class="form-label">Foto (Opcional)</label>
+                                    <input type="file" id="5s-foto" class="form-control" accept="image/png,image/jpeg,image/webp">
+                                </div>
+                                <div class="col-md-3 d-flex align-items-end gap-2">
+                                    <button type="submit" class="btn btn-success fw-bold flex-grow-1">
+                                        <i class="fas fa-medal me-1"></i>Salvar 5S
+                                    </button>
+                                    <button type="button" id="btn-5s-limpar" class="btn btn-outline-secondary">Limpar</button>
+                                </div>
+                            </form>
+
+                            <div class="table-responsive border rounded">
+                                <table class="table table-hover align-middle mb-0 small">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th>Oficina / Laboratório</th>
+                                            <th>Nota</th>
+                                            <th>Selo / Semana</th>
+                                            <th>Status</th>
+                                            <th class="text-end">Ações</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="5s-table-body"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- ========================================================= -->
+                    <!-- PALAVRA TÉCNICA DO DIA                                    -->
+                    <!-- ========================================================= -->
+                    <section id="sec-palavra-tecnica" class="card industrial-card accent-amber mb-4">
+                        <div class="industrial-card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                            <h5 class="industrial-section-title mb-0">
+                                <i class="fas fa-book-open me-2 text-warning"></i>Palavra Técnica do Dia
+                            </h5>
+                            <span class="badge bg-dark text-warning font-monospace">GLOSSÁRIO INDUSTRIAL</span>
+                        </div>
+                        <div class="card-body p-4">
+                            <div id="palavra-feedback" class="alert d-none" role="alert" aria-live="assertive"></div>
+
+                            <form id="palavra-form" class="row g-2 mb-4">
+                                <input type="hidden" id="pal-edit-id" value="">
+                                <div class="col-md-4">
+                                    <label for="pal-termo" class="form-label">Termo Técnico</label>
+                                    <input type="text" id="pal-termo" class="form-control" placeholder="Ex: Poka-Yoke / Setup SMED / Torque" required>
+                                </div>
+                                <div class="col-md-4">
+                                    <label for="pal-categoria" class="form-label">Área / Categoria</label>
+                                    <input type="text" id="pal-categoria" class="form-control" value="Indústria & Qualidade" placeholder="Ex: Qualidade / Manutenção">
+                                </div>
+                                <div class="col-md-2">
+                                    <label for="pal-tempo" class="form-label">Slide (s)</label>
+                                    <input type="number" id="pal-tempo" class="form-control" value="11" min="6" max="60">
+                                </div>
+                                <div class="col-md-2 d-flex align-items-end gap-1">
+                                    <button type="submit" class="btn btn-warning fw-bold flex-grow-1">
+                                        <i class="fas fa-save me-1"></i>Salvar
+                                    </button>
+                                    <button type="button" id="btn-pal-limpar" class="btn btn-outline-secondary">Limpar</button>
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="pal-definicao" class="form-label">Explicação Curta (2 linhas)</label>
+                                    <textarea id="pal-definicao" rows="2" class="form-control" placeholder="Ex: Dispositivo à prova de erros que evita falhas de montagem ou operação..." required></textarea>
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="pal-exemplo" class="form-label">Exemplo Prático na Oficina</label>
+                                    <textarea id="pal-exemplo" rows="2" class="form-control" placeholder="Ex: Gabarito que impede encaixar a peça invertida na prensa..."></textarea>
+                                </div>
+                            </form>
+
+                            <div class="table-responsive border rounded">
+                                <table class="table table-hover align-middle mb-0 small">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th>Termo</th>
+                                            <th>Área</th>
+                                            <th>Explicação</th>
+                                            <th>Status</th>
+                                            <th class="text-end">Ações</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="palavra-table-body"></tbody>
+                                </table>
+                            </div>
                         </div>
                     </section>
                 </div>

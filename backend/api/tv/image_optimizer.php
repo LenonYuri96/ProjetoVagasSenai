@@ -7,7 +7,7 @@
 
 require_once dirname(__DIR__, 2) . '/core/config.php';
 
-$allowedTipos = ['photos', 'salas', 'aniversariantes'];
+$allowedTipos = ['photos', 'salas', 'aniversariantes', 'pessoas'];
 $tipo = $_GET['tipo'] ?? '';
 $file = basename($_GET['f'] ?? '');
 

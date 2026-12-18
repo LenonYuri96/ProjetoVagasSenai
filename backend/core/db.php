@@ -44,7 +44,7 @@ function getDB(bool $ensureSchema = true) {
 
         if ($ensureSchema) {
             senaiEnsureDir(BACKEND_CACHE_DIR);
-            $schemaFlag = BACKEND_CACHE_DIR . '/.schema_ready_v8';
+            $schemaFlag = BACKEND_CACHE_DIR . '/.schema_ready_v9';
             if (!is_file($schemaFlag)) {
                 criarTabelas($pdo);
                 @file_put_contents($schemaFlag, '1');
@@ -246,6 +246,118 @@ function criarTabelas(PDO $pdo) {
         VALUES (1, 1, '23:00', '05:30', 1, 0)
     ");
 
+
+    $pdo->exec("
+        CREATE TABLE IF NOT EXISTS funcionarios_destaque (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            nome VARCHAR(120) NOT NULL,
+            cargo_setor VARCHAR(120) NOT NULL DEFAULT 'Equipe SENAI',
+            categoria VARCHAR(80) NOT NULL DEFAULT 'Inovação Tecnológica',
+            titulo_inovacao VARCHAR(150) NOT NULL,
+            o_que_foi_feito TEXT NOT NULL,
+            como_funciona TEXT NOT NULL,
+            impacto VARCHAR(255) DEFAULT NULL,
+            periodo VARCHAR(60) DEFAULT NULL,
+            foto VARCHAR(255) DEFAULT NULL,
+            display_time INT NOT NULL DEFAULT 15,
+            ativo TINYINT(1) NOT NULL DEFAULT 1,
+            criado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    ");
+
+    $pdo->exec("
+        CREATE TABLE IF NOT EXISTS conheca_colaboradores (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            nome VARCHAR(120) NOT NULL,
+            cargo_area VARCHAR(120) NOT NULL DEFAULT 'Instrutor SENAI',
+            especialidade VARCHAR(140) DEFAULT NULL,
+            aniversario VARCHAR(20) DEFAULT NULL,
+            tempo_senai VARCHAR(50) DEFAULT NULL,
+            clube_coracao VARCHAR(80) DEFAULT NULL,
+            hobby VARCHAR(150) DEFAULT NULL,
+            gostos VARCHAR(180) DEFAULT NULL,
+            curiosidade VARCHAR(220) DEFAULT NULL,
+            frase_alunos VARCHAR(255) DEFAULT NULL,
+            foto VARCHAR(255) DEFAULT NULL,
+            display_time INT NOT NULL DEFAULT 13,
+            ativo TINYINT(1) NOT NULL DEFAULT 1,
+            criado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    ");
+
+    $pdo->exec("
+        CREATE TABLE IF NOT EXISTS projetos_alunos (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            titulo VARCHAR(150) NOT NULL,
+            curso_turma VARCHAR(140) NOT NULL DEFAULT 'Curso Técnico SENAI',
+            equipe VARCHAR(220) NOT NULL,
+            evento VARCHAR(100) NOT NULL DEFAULT 'Mundo SENAI / TCC',
+            problema_resolve TEXT NOT NULL,
+            foto VARCHAR(255) DEFAULT NULL,
+            display_time INT NOT NULL DEFAULT 14,
+            ativo TINYINT(1) NOT NULL DEFAULT 1,
+            criado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    ");
+
+    $pdo->exec("
+        CREATE TABLE IF NOT EXISTS mural_vagas (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            titulo_vaga VARCHAR(140) NOT NULL,
+            empresa VARCHAR(120) NOT NULL,
+            tipo VARCHAR(60) NOT NULL DEFAULT 'Estágio',
+            curso_area VARCHAR(140) NOT NULL DEFAULT 'Área Técnica',
+            requisitos VARCHAR(255) DEFAULT NULL,
+            contato VARCHAR(180) NOT NULL,
+            validade DATE DEFAULT NULL,
+            foto VARCHAR(255) DEFAULT NULL,
+            display_time INT NOT NULL DEFAULT 14,
+            ativo TINYINT(1) NOT NULL DEFAULT 1,
+            criado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    ");
+
+    $pdo->exec("
+        CREATE TABLE IF NOT EXISTS desafio_5s (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            local_oficina VARCHAR(120) NOT NULL,
+            pontuacao TINYINT UNSIGNED NOT NULL DEFAULT 100,
+            selo VARCHAR(80) NOT NULL DEFAULT 'Padrão Ouro 5S',
+            semana_ref VARCHAR(60) NOT NULL DEFAULT 'Semana Atual',
+            observacao VARCHAR(255) DEFAULT NULL,
+            foto VARCHAR(255) DEFAULT NULL,
+            display_time INT NOT NULL DEFAULT 12,
+            ativo TINYINT(1) NOT NULL DEFAULT 1,
+            criado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    ");
+
+    $pdo->exec("
+        CREATE TABLE IF NOT EXISTS palavras_tecnicas (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            termo VARCHAR(100) NOT NULL,
+            categoria VARCHAR(80) NOT NULL DEFAULT 'Indústria & Qualidade',
+            definicao VARCHAR(280) NOT NULL,
+            exemplo VARCHAR(220) DEFAULT NULL,
+            display_time INT NOT NULL DEFAULT 11,
+            ativo TINYINT(1) NOT NULL DEFAULT 1,
+            criado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    ");
+
+    if ((int)$pdo->query("SELECT COUNT(*) FROM palavras_tecnicas")->fetchColumn() === 0) {
+        $seedWords = [
+            ['Poka-Yoke', 'Qualidade & Produção', 'Dispositivo ou método à prova de erros que impede a montagem ou operação incorreta antes que o defeito aconteça.', 'Ex.: Conector USB-C ou gabarito que só encaixa na posição correta.', 11],
+            ['Setup SMED', 'Manutenção & Processos', 'Técnica de Troca Rápida de Ferramentas para reduzir ao máximo o tempo em que a máquina fica parada entre lotes.', 'Ex.: Deixar moldes e chaves pré-ajustados fora da máquina antes da troca.', 11],
+            ['Bloqueio LOTO', 'Segurança (NR-10 / NR-12)', 'Lockout/Tagout: travamento mecânico com cadeado e etiqueta na fonte de energia para evitar religamento acidental na manutenção.', 'Ex.: Cadeado individual do técnico travando a chave geral do torno CNC.', 11],
+            ['Kaizen', 'Melhoria Contínua', 'Filosofia japonesa de melhorar processos continuamente com pequenas mudanças práticas no dia a dia da oficina.', 'Ex.: Organizar ferramentas em painel de sombras para achar tudo em 3 segundos.', 11],
+        ];
+        $wStmt = $pdo->prepare("INSERT INTO palavras_tecnicas (termo, categoria, definicao, exemplo, display_time, ativo) VALUES (?, ?, ?, ?, ?, 1)");
+        foreach ($seedWords as $sw) {
+            $wStmt->execute($sw);
+        }
+    }
+
     // Garante compatibilidade caso tabelas antigas já existam sem as colunas novas
     foreach ([
         "ALTER TABLE salas_config ADD COLUMN filtrar_turno TINYINT(1) NOT NULL DEFAULT 0",
@@ -300,7 +412,7 @@ function resetarBancoDados(PDO $pdo, bool $clearCache = false): array {
 
     criarTabelas($pdo);
     senaiEnsureDir(BACKEND_CACHE_DIR);
-    @file_put_contents(BACKEND_CACHE_DIR . '/.schema_ready_v8', '1');
+    @file_put_contents(BACKEND_CACHE_DIR . '/.schema_ready_v9', '1');
 
     $created = $pdo->query("SHOW TABLES")->fetchAll(PDO::FETCH_COLUMN);
 

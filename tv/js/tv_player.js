@@ -43,6 +43,12 @@ class MediaViewer {
     this.quizRevealTimeout = null;
     this.intervalCountdownInterval = null;
     this.unidadeFechadaConfig = null;
+    this.destaquesList = [];
+    this.conhecaList = [];
+    this.projetosList = [];
+    this.vagasList = [];
+    this.desafio5sList = [];
+    this.palavrasList = [];
     this.isSleepingMode = false;
     this.lastSleepCheckKey = "";
     this.deviceInfo = this.getOrCreateDeviceIdentity("normal");
@@ -601,6 +607,12 @@ class MediaViewer {
         eventos: data.eventos || [],
         intervalos_config: data.intervalos_config || {},
         unidade_fechada_config: data.unidade_fechada_config || {},
+        funcionarios_destaque: data.funcionarios_destaque || [],
+        conheca_colaboradores: data.conheca_colaboradores || [],
+        projetos_alunos: data.projetos_alunos || [],
+        mural_vagas: data.mural_vagas || [],
+        desafio_5s: data.desafio_5s || [],
+        palavras_tecnicas: data.palavras_tecnicas || [],
       };
       const localHash = data.hash || JSON.stringify(payloadForHash);
 
@@ -616,6 +628,12 @@ class MediaViewer {
       this.eventosList = payloadForHash.eventos;
       this.intervalosConfig = payloadForHash.intervalos_config;
       this.unidadeFechadaConfig = payloadForHash.unidade_fechada_config;
+      this.destaquesList = payloadForHash.funcionarios_destaque;
+      this.conhecaList = payloadForHash.conheca_colaboradores;
+      this.projetosList = payloadForHash.projetos_alunos;
+      this.vagasList = payloadForHash.mural_vagas;
+      this.desafio5sList = payloadForHash.desafio_5s;
+      this.palavrasList = payloadForHash.palavras_tecnicas;
       this.lastIntervalKey = this.getActiveIntervalWindow()?.key || "";
       this.mesAtual = data.mes_atual || this.mesAtual;
       this.diaAtual = data.dia_atual || this.diaAtual;
@@ -864,6 +882,63 @@ class MediaViewer {
         type: "calendario_eventos",
         items: slideEventos.slice(0, 4),
         display_time: Number(slideEventos[0].display_time || 10),
+      });
+    }
+
+    (this.destaquesList || []).forEach((dest) => {
+      specials.push({
+        type: "funcionario_destaque",
+        destaque: dest,
+        display_time: Number(dest.display_time || 15),
+      });
+    });
+
+    (this.conhecaList || []).forEach((colab) => {
+      specials.push({
+        type: "conheca_instrutor",
+        colaborador: colab,
+        display_time: Number(colab.display_time || 13),
+      });
+    });
+
+    (this.projetosList || []).forEach((proj) => {
+      specials.push({
+        type: "projeto_alunos",
+        projeto: proj,
+        display_time: Number(proj.display_time || 14),
+      });
+    });
+
+    if ((this.vagasList || []).length > 0) {
+      const perPage = 4;
+      const totalPages = Math.ceil(this.vagasList.length / perPage);
+      for (let p = 0; p < totalPages; p++) {
+        const slice = this.vagasList.slice(p * perPage, (p + 1) * perPage);
+        specials.push({
+          type: "mural_vagas",
+          items: slice,
+          page: p + 1,
+          totalPages,
+          display_time: Number(slice[0]?.display_time || 14),
+        });
+      }
+    }
+
+    if ((this.desafio5sList || []).length > 0) {
+      specials.push({
+        type: "desafio_5s",
+        items: this.desafio5sList.slice(0, 4),
+        display_time: Number(this.desafio5sList[0]?.display_time || 12),
+      });
+    }
+
+    if ((this.palavrasList || []).length > 0) {
+      const daySeed = Number(this.diaAtual || 1);
+      const chosen = this.palavrasList[daySeed % this.palavrasList.length];
+      specials.push({
+        type: "palavra_tecnica",
+        palavra: chosen,
+        display_time: Number(chosen.display_time || 11),
       });
     }
 
@@ -1307,6 +1382,231 @@ class MediaViewer {
               `;
               })
               .join("")}
+          </div>
+        `;
+        container.appendChild(card);
+        mediaElement = card;
+        } else if (item.type === "funcionario_destaque") {
+        const d = item.destaque || {};
+        const iniciais = this.escapeHtml(getIniciais(d.nome));
+        const fotoSrc = d.foto
+          ? (typeof this.getOptimizedImageUrl === "function"
+              ? this.getOptimizedImageUrl("pessoas", d.foto)
+              : this.getLocalUrl(d.foto_url || `uploads/pessoas/${encodeURIComponent(d.foto)}`))
+          : "";
+        const fotoRaw = d.foto
+          ? this.getLocalUrl(d.foto_url || `uploads/pessoas/${encodeURIComponent(d.foto)}`)
+          : "";
+        const mediaHtml = d.foto
+          ? `<img src="${fotoSrc}" alt="${this.escapeHtml(d.nome)}" onerror="if(!this.dataset.raw&&this.src.indexOf('image_optimizer.php')!==-1){this.dataset.raw=1;this.src='${fotoRaw}';}else{this.style.display='none';this.nextElementSibling.style.display='flex';}"><div class="people-photo-initials" style="display:none;">${iniciais}</div>`
+          : `<div class="people-photo-initials">${iniciais}</div>`;
+
+        const card = document.createElement("div");
+        card.className = "spotlight-slide-card";
+        card.innerHTML = `
+          <div class="rooms-slide-header" style="border-bottom-color: rgba(245,158,11,0.45);">
+            <h2 class="rooms-slide-title">
+              <i class="fas fa-award"></i> FUNCIONÁRIO DESTAQUE • ${this.escapeHtml(d.categoria || "INOVAÇÃO")}
+            </h2>
+            ${d.periodo ? `<span class="rooms-page-badge" style="color:#fde68a;border-color:rgba(245,158,11,0.5);background:rgba(245,158,11,0.16);">${this.escapeHtml(String(d.periodo).toUpperCase())}</span>` : ""}
+          </div>
+          <div class="people-slide-grid">
+            <div class="people-profile-col">
+              <div class="people-photo-frame">${mediaHtml}</div>
+              <div>
+                <div class="people-name">${this.escapeHtml(d.nome || "")}</div>
+                <div class="people-role-pill mt-2">${this.escapeHtml(d.cargo_setor || "Equipe SENAI")}</div>
+              </div>
+            </div>
+            <div class="spotlight-details-col">
+              <div class="spotlight-project-title"><i class="fas fa-lightbulb me-2"></i>${this.escapeHtml(d.titulo_inovacao || "")}</div>
+              <div class="spotlight-box">
+                <div class="spotlight-box-label"><i class="fas fa-tools me-2"></i>O QUE FOI FEITO</div>
+                <div class="spotlight-box-text">${this.escapeHtml(d.o_que_foi_feito || "")}</div>
+              </div>
+              <div class="spotlight-box works">
+                <div class="spotlight-box-label"><i class="fas fa-cogs me-2"></i>COMO FUNCIONA</div>
+                <div class="spotlight-box-text">${this.escapeHtml(d.como_funciona || "")}</div>
+              </div>
+              ${d.impacto ? `<div class="spotlight-box impact"><div class="spotlight-box-label"><i class="fas fa-chart-line me-2"></i>IMPACTO / RESULTADO</div><div class="spotlight-box-text">${this.escapeHtml(d.impacto)}</div></div>` : ""}
+            </div>
+          </div>
+        `;
+        container.appendChild(card);
+        mediaElement = card;
+      } else if (item.type === "conheca_instrutor") {
+        const c = item.colaborador || {};
+        const iniciais = this.escapeHtml(getIniciais(c.nome));
+        const fotoSrc = c.foto
+          ? (typeof this.getOptimizedImageUrl === "function"
+              ? this.getOptimizedImageUrl("pessoas", c.foto)
+              : this.getLocalUrl(c.foto_url || `uploads/pessoas/${encodeURIComponent(c.foto)}`))
+          : "";
+        const fotoRaw = c.foto
+          ? this.getLocalUrl(c.foto_url || `uploads/pessoas/${encodeURIComponent(c.foto)}`)
+          : "";
+        const mediaHtml = c.foto
+          ? `<img src="${fotoSrc}" alt="${this.escapeHtml(c.nome)}" onerror="if(!this.dataset.raw&&this.src.indexOf('image_optimizer.php')!==-1){this.dataset.raw=1;this.src='${fotoRaw}';}else{this.style.display='none';this.nextElementSibling.style.display='flex';}"><div class="people-photo-initials" style="display:none;">${iniciais}</div>`
+          : `<div class="people-photo-initials">${iniciais}</div>`;
+
+        const facts = [
+          c.aniversario ? { cls: "amber", icon: "fa-birthday-cake", lbl: "Aniversário", val: c.aniversario } : null,
+          c.clube_coracao ? { cls: "green", icon: "fa-futbol", lbl: "Clube do Coração", val: c.clube_coracao } : null,
+          c.tempo_senai ? { cls: "", icon: "fa-briefcase", lbl: "Tempo de SENAI", val: c.tempo_senai } : null,
+          c.hobby ? { cls: "pink", icon: "fa-gamepad", lbl: "Hobby", val: c.hobby } : null,
+          c.gostos ? { cls: "amber", icon: "fa-headphones", lbl: "Favoritos", val: c.gostos } : null,
+          c.curiosidade ? { cls: "", icon: "fa-star", lbl: "Você sabia?", val: c.curiosidade } : null,
+        ].filter(Boolean).slice(0, 6);
+
+        const card = document.createElement("div");
+        card.className = "know-slide-card";
+        card.innerHTML = `
+          <div class="rooms-slide-header" style="border-bottom-color: rgba(0,255,135,0.4);">
+            <h2 class="rooms-slide-title">
+              <i class="fas fa-id-card" style="color:#00ff87;"></i> CONHEÇA QUEM FAZ O SENAI
+            </h2>
+            <span class="rooms-page-badge" style="color:#6ee7b7;border-color:rgba(16,185,129,0.45);background:rgba(16,185,129,0.16);">NOSSA EQUIPE</span>
+          </div>
+          <div class="people-slide-grid">
+            <div class="people-profile-col">
+              <div class="people-photo-frame">${mediaHtml}</div>
+              <div>
+                <div class="people-name">${this.escapeHtml(c.nome || "")}</div>
+                <div class="people-role-pill mt-2">${this.escapeHtml(c.cargo_area || "Instrutor SENAI")}</div>
+                ${c.especialidade ? `<div class="people-spec-text mt-2"><i class="fas fa-wrench me-1"></i>${this.escapeHtml(c.especialidade)}</div>` : ""}
+              </div>
+            </div>
+            <div class="know-facts-col">
+              <div class="know-facts-grid">
+                ${facts.map((f) => `
+                  <div class="know-fact-card ${f.cls}">
+                    <div class="know-fact-label"><i class="fas ${f.icon} me-1"></i> ${f.lbl}</div>
+                    <div class="know-fact-val">${this.escapeHtml(f.val)}</div>
+                  </div>`).join("")}
+              </div>
+              ${c.frase_alunos ? `<div class="know-quote-box"><i class="fas fa-quote-left me-2 text-warning"></i>${this.escapeHtml(c.frase_alunos)}</div>` : ""}
+            </div>
+          </div>
+        `;
+        container.appendChild(card);
+        mediaElement = card;
+      } else if (item.type === "projeto_alunos") {
+        const pr = item.projeto || {};
+        const fotoSrc = pr.foto
+          ? (typeof this.getOptimizedImageUrl === "function"
+              ? this.getOptimizedImageUrl("pessoas", pr.foto)
+              : this.getLocalUrl(pr.foto_url || `uploads/pessoas/${encodeURIComponent(pr.foto)}`))
+          : localFallback;
+        const card = document.createElement("div");
+        card.className = "student-project-slide";
+        card.innerHTML = `
+          <div class="rooms-slide-header" style="border-bottom-color: rgba(245,158,11,0.45);">
+            <h2 class="rooms-slide-title">
+              <i class="fas fa-graduation-cap"></i> PROJETO DE ALUNOS EM DESTAQUE
+            </h2>
+            <span class="rooms-page-badge" style="color:#fde68a;border-color:rgba(245,158,11,0.5);background:rgba(245,158,11,0.16);">${this.escapeHtml(pr.evento || "MUNDO SENAI")}</span>
+          </div>
+          <div class="people-slide-grid">
+            <div class="project-photo-box">
+              <img src="${fotoSrc}" alt="${this.escapeHtml(pr.titulo)}" onerror="this.src='${localFallback}';">
+            </div>
+            <div class="spotlight-details-col">
+              <div class="spotlight-project-title"><i class="fas fa-rocket me-2"></i>${this.escapeHtml(pr.titulo || "")}</div>
+              <div class="spotlight-box">
+                <div class="spotlight-box-label"><i class="fas fa-book me-2"></i>CURSO / TURMA</div>
+                <div class="spotlight-box-text">${this.escapeHtml(pr.curso_turma || "")}</div>
+              </div>
+              <div class="spotlight-box works">
+                <div class="spotlight-box-label"><i class="fas fa-users me-2"></i>EQUIPE DESENVOLVEDORA</div>
+                <div class="spotlight-box-text">${this.escapeHtml(pr.equipe || "")}</div>
+              </div>
+              <div class="spotlight-box impact">
+                <div class="spotlight-box-label"><i class="fas fa-bullseye me-2"></i>PROBLEMA QUE RESOLVE</div>
+                <div class="spotlight-box-text">${this.escapeHtml(pr.problema_resolve || "")}</div>
+              </div>
+            </div>
+          </div>
+        `;
+        container.appendChild(card);
+        mediaElement = card;
+      } else if (item.type === "mural_vagas") {
+        const card = document.createElement("div");
+        card.className = "jobs-board-slide";
+        card.innerHTML = `
+          <div class="rooms-slide-header" style="border-bottom-color: rgba(0,161,228,0.45);">
+            <h2 class="rooms-slide-title">
+              <i class="fas fa-briefcase"></i> MURAL DE VAGAS &amp; ESTÁGIOS • PARCEIROS SENAI
+            </h2>
+            <span class="rooms-page-badge">PÁGINA ${item.page || 1}/${item.totalPages || 1}</span>
+          </div>
+          <div class="jobs-grid-board">
+            ${(item.items || []).map((v) => `
+              <div class="job-card-tv">
+                <div>
+                  <div class="job-top-row mb-1">
+                    <span class="job-type-badge">${this.escapeHtml(v.tipo || "Estágio")}</span>
+                    <span class="job-company-name"><i class="fas fa-building me-1"></i>${this.escapeHtml(v.empresa || "")}</span>
+                  </div>
+                  <div class="job-title-tv">${this.escapeHtml(v.titulo_vaga || "")}</div>
+                </div>
+                <div class="job-meta-tv">
+                  <div><strong>Área:</strong> ${this.escapeHtml(v.curso_area || "")}</div>
+                  ${v.requisitos ? `<div><strong>Requisitos:</strong> ${this.escapeHtml(v.requisitos)}</div>` : ""}
+                </div>
+                <div class="job-contact-box">
+                  <i class="fas fa-paper-plane me-2"></i>${this.escapeHtml(v.contato || "")}
+                </div>
+              </div>`).join("")}
+          </div>
+        `;
+        container.appendChild(card);
+        mediaElement = card;
+      } else if (item.type === "desafio_5s") {
+        const card = document.createElement("div");
+        card.className = "five-s-slide";
+        card.innerHTML = `
+          <div class="rooms-slide-header" style="border-bottom-color: rgba(16,185,129,0.45);">
+            <h2 class="rooms-slide-title">
+              <i class="fas fa-broom" style="color:#10b981;"></i> DESAFIO 5S DAS OFICINAS E LABORATÓRIOS
+            </h2>
+            <span class="rooms-page-badge" style="color:#6ee7b7;border-color:rgba(16,185,129,0.45);background:rgba(16,185,129,0.16);">ORGANIZAÇÃO &amp; QUALIDADE</span>
+          </div>
+          <div class="five-s-grid">
+            ${(item.items || []).map((s, idx) => {
+              const isGold = idx === 0 || String(s.selo || "").toLowerCase().includes("ouro");
+              return `
+                <div class="five-s-card ${isGold ? "is-gold" : ""}">
+                  <div class="five-s-score-badge">
+                    <div class="five-s-score-num">${s.pontuacao}</div>
+                    <div class="five-s-score-lbl">PONTOS</div>
+                  </div>
+                  <div style="min-width:0;flex:1;">
+                    <div class="d-flex flex-wrap gap-2 mb-1">
+                      <span class="badge" style="background:${isGold ? "#f59e0b" : "#10b981"};color:#090d16;font-weight:900;">${this.escapeHtml(s.selo || "5S")}</span>
+                      <span class="badge bg-dark text-info">${this.escapeHtml(s.semana_ref || "")}</span>
+                    </div>
+                    <div class="event-title-text">${this.escapeHtml(s.local_oficina || "")}</div>
+                    ${s.observacao ? `<div class="event-desc-text">${this.escapeHtml(s.observacao)}</div>` : ""}
+                  </div>
+                </div>`;
+            }).join("")}
+          </div>
+        `;
+        container.appendChild(card);
+        mediaElement = card;
+      } else if (item.type === "palavra_tecnica") {
+        const w = item.palavra || {};
+        const card = document.createElement("div");
+        card.className = "tech-word-slide";
+        card.innerHTML = `
+          <div class="tech-word-card-box">
+            <div class="drops-badge-row mb-3">
+              <span class="drops-main-tag"><i class="fas fa-book-open me-2"></i>Palavra Técnica do Dia</span>
+              <span class="drops-category-tag">${this.escapeHtml(w.categoria || "Indústria")}</span>
+            </div>
+            <div class="tech-word-term">${this.escapeHtml(w.termo || "")}</div>
+            <div class="tech-word-def">${this.escapeHtml(w.definicao || "")}</div>
+            ${w.exemplo ? `<div class="tech-word-example"><i class="fas fa-wrench me-2 text-warning"></i><strong>Na prática:</strong> ${this.escapeHtml(w.exemplo)}</div>` : ""}
           </div>
         `;
         container.appendChild(card);
